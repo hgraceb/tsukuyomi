@@ -136,7 +136,8 @@ void main() {
       final result = await service.enqueueAutoDownloads(source, _manga);
       expect(result, const DownloadEnqueueResult(enqueuedCount: 1));
 
-      final temp = await service.createTempChapterDir(source, _manga, chapter);
+      final temp = await service.getTempChapterDir(source, _manga, chapter);
+      await temp.create(recursive: true);
       await File('${temp.path}/001.jpg').writeAsBytes([1, 2, 3]);
       final directory = await service.getChapterDir(source, _manga, chapter);
       if (completed) await temp.rename(directory.path);
@@ -175,8 +176,10 @@ void main() {
       const channel = MethodChannel('plugins.flutter.io/path_provider');
       final cache = await Directory.systemTemp.createTemp('tsukuyomi-resume-cache-');
       messenger.setMockMethodCallHandler(channel, (_) async => cache.path);
+      final imageCache = TsukuyomiCacheManager(_HttpSource(), const HttpSourceImage(url: 'page'));
+      await imageCache.getFileFromCache('page');
       addTearDown(() async {
-        await TsukuyomiCacheManager(_HttpSource(), const HttpSourceImage(url: 'page')).dispose();
+        await imageCache.dispose();
         messenger.setMockMethodCallHandler(channel, null);
         await cache.delete(recursive: true);
       });
@@ -216,7 +219,8 @@ void main() {
       chapter = _chapter(1, title: title);
       await database.into(database.chapterTable).insert(chapter);
       final service = container.listen(downloadServiceProvider, (_, _) {}).read();
-      temp = await service.createTempChapterDir(source, _manga, chapter);
+      temp = await service.getTempChapterDir(source, _manga, chapter);
+      await temp.create(recursive: true);
       directory = await service.getChapterDir(source, _manga, chapter);
       for (final name in files) {
         await File(p.join(temp.path, name)).writeAsBytes([0]);
@@ -253,8 +257,8 @@ void main() {
           addTearDown(() => cache.removeFile('1'));
         }
         final service = container.listen(downloadServiceProvider, (_, _) {}).read();
-        final staging = await service.createTempChapterDir(source, _manga, _chapter(1));
-        final blocked = await Directory(p.join(staging.path, '1.jpg')).create();
+        final staging = await service.getTempChapterDir(source, _manga, _chapter(1));
+        final blocked = await Directory(p.join(staging.path, '1.jpg')).create(recursive: true);
         await resume(progress: 0, total: 2, files: []);
         final download = await database.select(database.downloadTable).getSingle();
         expect(download.progress, 0);
@@ -358,6 +362,21 @@ void main() {
       expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
       expect((await database.select(database.downloadTable).getSingle()).error, contains('imagesNotFound'));
     });
+
+    for (final (reason, total, file) in [('changed page count', 3, '1.jpg'), ('missing first page', 2, '2.jpg')]) {
+      test('Deleting the task before the page list returns preserves saved files ($reason)', () async {
+        source.onChapterImages = () async {
+          final download = container.read(downloadQueueProvider).single.download;
+          await container.read(downloadServiceProvider).deleteDownload(download);
+        };
+        await resume(progress: 1, total: total, files: [file]);
+
+        expect(await File(p.join(temp.path, file)).readAsBytes(), [0]);
+        expect(source.requests, isEmpty);
+        expect(directory.existsSync(), isFalse);
+        expect(await database.select(database.downloadTable).get(), isEmpty);
+      });
+    }
 
     test('Deleting the task after its last progress update keeps the chapter temporary', () async {
       final finished = resume(progress: 1, total: 2, files: ['1.jpg']);
@@ -518,6 +537,7 @@ class _Database extends TsukuyomiDatabase {
 class _HttpSource extends Fake implements DioHttpSource {
   int pages = 2;
   final requests = <int>[];
+  Future<void> Function()? onChapterImages;
   void Function(int)? onRequest;
 
   @override
@@ -525,6 +545,7 @@ class _HttpSource extends Fake implements DioHttpSource {
 
   @override
   Future<HttpSourceChapterImages> getChapterImages(HttpSourceChapter chapter) async {
+    await onChapterImages?.call();
     return HttpSourceChapterImages(images: [for (var i = 1; i <= pages; i++) HttpSourceImage(url: '$i')]);
   }
 

@@ -49,11 +49,11 @@ void main() {
       });
     });
 
-    test('Create a chapter under the shortened manga directory', () async {
+    test('Resolve the temporary chapter path under the shortened manga directory', () async {
       final service = container.read(downloadServiceProvider);
-      final temp = await service.createTempChapterDir(source, manga.copyWith(title: title), firstChapter);
+      final temp = await service.getTempChapterDir(source, manga.copyWith(title: title), firstChapter);
       expect(p.basename(temp.parent.path), name);
-      expect(await temp.exists(), isTrue);
+      expect(p.basename(temp.path), '${App.prefixTemp}${firstChapter.title}');
     });
 
     test('Download, rename, rescan and read a shortened chapter directory offline', () async {
@@ -63,13 +63,14 @@ void main() {
       final chapterDir = await service.getChapterDir(source, manga, chapter);
       final chapterName = p.basename(chapterDir.path);
       expect(utf8.encode(chapterName).length, 240);
-      final temp = await service.createTempChapterDir(source, manga, chapter);
+      final temp = await service.getTempChapterDir(source, manga, chapter);
       expect(p.basename(temp.path), '${App.prefixTemp}$chapterName');
       expect(utf8.encode(p.basename(temp.path)).length, 248);
+      await temp.create(recursive: true);
       await File(p.join(temp.path, '001.jpg')).writeAsBytes([1, 2, 3]);
       await File(p.join(temp.path, '003.jpg')).writeAsBytes([3]);
       await File(p.join(temp.path, '002.webp')).writeAsBytes([2]);
-      expect((await service.createTempChapterDir(source, manga, chapter)).path, temp.path);
+      expect((await service.getTempChapterDir(source, manga, chapter)).path, temp.path);
 
       final downloaded = downloadedChaptersProvider(mangaDir.path);
       final subscription = container.listen(downloaded, (_, _) {});

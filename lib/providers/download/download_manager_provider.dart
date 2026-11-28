@@ -126,6 +126,24 @@ class DownloadTask {
     return listEquals(saved, names.take(saved.length).toList()) ? saved.length : null;
   }
 
+  /// 准备章节临时目录并返回已保存的页数
+  Future<int> _prepareChapterDir(Directory temp, List<String> names) async {
+    // 检查章节临时目录是否存在
+    final exists = await temp.exists();
+    // 总页数一致时核对已保存的页码
+    final saved = exists && names.length == download.total ? await _savedPageCount(temp, names) : null;
+    // 检查任务是否已经取消
+    if (_canceled) throw const TsukuyomiDownloadException.canceled();
+    // 页码连续时返回可复用的页数
+    if (saved != null) return saved;
+    // 总页数变化或已保存的页码异常时清空临时目录
+    if (exists) await temp.delete(recursive: true);
+    // 创建章节临时目录
+    await temp.create(recursive: true);
+    // 从第一页开始下载
+    return 0;
+  }
+
   /// 下载章节图片
   Future<void> _downloadChapter(DownloadService downloadService) async {
     final dir = await downloadService.getChapterDir(source, manga, chapter);
@@ -135,21 +153,16 @@ class DownloadTask {
     final images = await _getChapterImages();
     // 如果章节图片列表获取失败
     if (images.isEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
-    // 章节总页数变化时清空临时目录
-    final totalChanged = images.length != download.total;
     // 获取临时下载文件夹
-    final temp = await downloadService.createTempChapterDir(source, manga, chapter, clear: totalChanged);
+    final temp = await downloadService.getTempChapterDir(source, manga, chapter);
     // 调整图片文件名宽度
     final width = (images.length + 1).toString().length;
     // 不包含文件后缀的本地图片文件名，如：001
     final names = [for (var page = 1; page <= images.length; page++) '$page'.padLeft(width, '0')];
-    // 页码不连续或重复时清空临时目录
-    final saved = totalChanged ? 0 : await _savedPageCount(temp, names);
-    if (saved == null) await downloadService.createTempChapterDir(source, manga, chapter, clear: true);
     // 获取已保存的连续页数
-    final progress = saved ?? 0;
+    final progress = await _prepareChapterDir(temp, names);
     // 页数或进度变化时更新下载记录
-    if (totalChanged || progress != download.progress) {
+    if (images.length != download.total || progress != download.progress) {
       await _updateDownload(download.copyWith(progress: progress, total: images.length));
     }
     // 从下一页继续下载
