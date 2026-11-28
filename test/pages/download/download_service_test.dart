@@ -294,6 +294,37 @@ void main() {
       expect(await database.select(database.downloadTable).get(), isEmpty);
     });
 
+    test('Fetch the page from the source when its cached image is empty', () async {
+      source.pages = 1;
+      final cache = TsukuyomiCacheManager(source, const HttpSourceImage(url: '1'));
+      await cache.putFile('1', Uint8List(0), fileExtension: 'jpg');
+      addTearDown(() => cache.removeFile('1'));
+      await resume(progress: 0, total: 0, files: []);
+
+      expect(source.requests, [1]);
+      expect(await File(p.join(directory.path, '1.jpg')).readAsBytes(), [1]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    test('An empty image response stops at the failed page before writing it', () async {
+      source.pages = 3;
+      source.imageBytes = [];
+      await resume(progress: 1, total: 3, files: ['1.webp']);
+
+      expect(source.requests, [2]);
+      expect(temp.listSync().map((file) => p.basename(file.path)), ['1.webp']);
+      expect(directory.existsSync(), isFalse);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 1);
+      expect(download.error, contains('imagesNotFound'));
+
+      source.imageBytes = null;
+      await startTask(download);
+      expect(source.requests, [2, 2, 3]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
     for (final (reason, files) in [
       ('missing', ['1.webp', '3.jpg']),
       ('duplicate', ['1.webp', '2.jpg', '2.webp']),
@@ -536,6 +567,7 @@ class _Database extends TsukuyomiDatabase {
 
 class _HttpSource extends Fake implements DioHttpSource {
   int pages = 2;
+  List<int>? imageBytes;
   final requests = <int>[];
   Future<void> Function()? onChapterImages;
   void Function(int)? onRequest;
@@ -554,7 +586,7 @@ class _HttpSource extends Fake implements DioHttpSource {
     final page = int.parse(image.url);
     requests.add(page);
     onRequest?.call(page);
-    return HttpSourceImageBytes(type: 'jpg', data: [page], statusCode: 200, responseHeaders: Headers());
+    return HttpSourceImageBytes(type: 'jpg', data: imageBytes ?? [page], statusCode: 200, responseHeaders: Headers());
   }
 
   @override

@@ -62,17 +62,18 @@ class DownloadTask {
     final fileFromCache = await source.getImageCacheManager(image)?.getFileFromCache(image.url);
     final cachedImage = fileFromCache?.file;
     final String path;
-    final File tempFile;
-    if (cachedImage != null) {
+    final File temp;
+    if (cachedImage != null && await cachedImage.length() > 0) {
       path = join(dir.path, '$name${extension(cachedImage.path)}');
-      tempFile = await cachedImage.copy('$path$_pageTempSuffix');
+      temp = await cachedImage.copy('$path$_pageTempSuffix');
     } else {
       final bytes = await source.getImageBytes(image);
       final repaint = await source.getRepaintBytes(bytes);
+      if (repaint.data.isEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
       path = join(dir.path, '$name.${repaint.type}');
-      tempFile = await File('$path$_pageTempSuffix').writeAsBytes(repaint.data, flush: true);
+      temp = await File('$path$_pageTempSuffix').writeAsBytes(repaint.data, flush: true);
     }
-    await tempFile.rename(path);
+    await temp.rename(path);
   }
 
   /// 获取漫画章节图片列表
