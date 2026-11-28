@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/open.dart'; // ignore: depend_on_referenced_packages
 import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_repository.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
@@ -156,7 +157,7 @@ void main() {
         expect(await File('${directory.path}/001.jpg').readAsBytes(), [1, 2, 3]);
       } else {
         expect(requests, 1);
-        expect(rows.single.error, contains('imagesNotFound'));
+        expect(rows.single.error, TsukuyomiDownloadException.emptyImageList(chapter.title).toString());
         expect(downloaded.read(), isEmpty);
       }
     });
@@ -316,7 +317,7 @@ void main() {
       expect(directory.existsSync(), isFalse);
       final download = await database.select(database.downloadTable).getSingle();
       expect(download.progress, 1);
-      expect(download.error, contains('imagesNotFound'));
+      expect(download.error, TsukuyomiDownloadException.emptyImageData(chapter.title, '2').toString());
 
       source.imageBytes = null;
       await startTask(download);
@@ -391,7 +392,8 @@ void main() {
       await resume(progress: 1, total: 2, files: ['1.jpg']);
       expect(directory.existsSync(), isFalse);
       expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
-      expect((await database.select(database.downloadTable).getSingle()).error, contains('imagesNotFound'));
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.error, TsukuyomiDownloadException.invalidPageNumbers(chapter.title).toString());
     });
 
     for (final (reason, total, file) in [('changed page count', 3, '1.jpg'), ('missing first page', 2, '2.jpg')]) {

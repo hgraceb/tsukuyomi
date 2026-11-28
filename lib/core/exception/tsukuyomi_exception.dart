@@ -20,8 +20,14 @@ class TsukuyomiDownloadException with _$TsukuyomiDownloadException implements Ts
   /// 数据库操作失败
   const factory TsukuyomiDownloadException.databaseError(String operator) = DownloadDatabaseError;
 
-  /// 下载图片未找到
-  const factory TsukuyomiDownloadException.imagesNotFound(String chapter) = DownloadImagesNotFound;
+  /// 章节图片数为零
+  const factory TsukuyomiDownloadException.emptyImageList(String chapter) = DownloadEmptyImageList;
+
+  /// 单页图片无数据
+  const factory TsukuyomiDownloadException.emptyImageData(String chapter, String page) = DownloadEmptyImageData;
+
+  /// 本地页码不匹配
+  const factory TsukuyomiDownloadException.invalidPageNumbers(String chapter) = DownloadInvalidPageNumbers;
 
   /// 下载任务已取消
   const factory TsukuyomiDownloadException.canceled() = DownloadCanceled;

@@ -44,7 +44,7 @@ Future<List<SourceImage>> chapterImages(ChapterImagesRef ref, Source source, Dat
     false => (await source.getChapterImages(chapter.toHttpSourceChapter())).images,
   };
   // 章节图片列表获取失败
-  if (images.isEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+  if (images.isEmpty) throw TsukuyomiDownloadException.emptyImageList(chapter.title);
   // 更新当前章节下载状态
   await ref.read(downloadServiceProvider).refreshDownloadedByChapter(source, manga, chapter);
   // 返回章节图片列表信息

@@ -69,7 +69,7 @@ class DownloadTask {
     } else {
       final bytes = await source.getImageBytes(image);
       final repaint = await source.getRepaintBytes(bytes);
-      if (repaint.data.isEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+      if (repaint.data.isEmpty) throw TsukuyomiDownloadException.emptyImageData(chapter.title, name);
       path = join(dir.path, '$name.${repaint.type}');
       temp = await File('$path$_pageTempSuffix').writeAsBytes(repaint.data, flush: true);
     }
@@ -153,7 +153,7 @@ class DownloadTask {
     // 获取章节图片列表
     final images = await _getChapterImages();
     // 如果章节图片列表获取失败
-    if (images.isEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+    if (images.isEmpty) throw TsukuyomiDownloadException.emptyImageList(chapter.title);
     // 获取临时下载文件夹
     final temp = await downloadService.getTempChapterDir(source, manga, chapter);
     // 调整图片文件名宽度
@@ -174,7 +174,7 @@ class DownloadTask {
       await _updateDownload(download.copyWith(progress: index + 1));
     }
     // 检查章节图片是否齐全
-    if (await _savedPageCount(temp, names) != images.length) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+    if (await _savedPageCount(temp, names) != images.length) throw TsukuyomiDownloadException.invalidPageNumbers(chapter.title);
     // 检查任务是否已经取消
     if (_canceled) throw const TsukuyomiDownloadException.canceled();
     // 将临时目录改名为正式章节目录
