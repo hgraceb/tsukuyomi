@@ -269,7 +269,7 @@ void main() {
     test('Resume and finish when only the temporary directory needs a Windows long path', () async {
       // 正式目录为 250 个字符，临时目录加上枚举用的通配符后达到 260 个字符
       final title = 'c' * (250 - root.path.length - 1);
-      await resume(progress: 1, total: 2, files: ['1.webp', '3.jpg'], title: title);
+      await resume(progress: 1, total: 2, files: ['1.webp'], title: title);
       expect(directory.path.length, 250);
       expect(temp.path.length, 258);
       expect(await database.select(database.downloadTable).get(), isEmpty);
@@ -279,36 +279,36 @@ void main() {
       expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
     }, skip: !Platform.isWindows);
 
-    test('Count saved pages after filling a gap even if the next request fails', () async {
-      source.pages = 3;
-      source.onRequest = (page) {
-        if (page == 2) throw StateError('interrupted');
-      };
-      await resume(progress: 1, total: 3, files: ['3.jpg']);
-      expect(source.requests, [1, 2]);
-      expect(await File(p.join(temp.path, '1.jpg')).readAsBytes(), [1]);
-      expect((await database.select(database.downloadTable).getSingle()).progress, 2);
+    test('Finish a complete chapter without requesting its pages again', () async {
+      await resume(progress: 0, total: 2, files: ['2.jpg', '1.webp']);
+      expect(source.requests, isEmpty);
+      expect(await File(p.join(directory.path, '1.webp')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [0]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
     });
 
-    for (final (reason, secondPage) in [
-      ('missing', <String>[]),
-      ('duplicate', ['2.jpg', '2.webp']),
+    for (final (reason, files) in [
+      ('missing', ['1.webp', '3.jpg']),
+      ('duplicate', ['1.webp', '2.jpg', '2.webp']),
+      ('extra', ['1.webp', '2.jpg', '3.jpg', '4.jpg']),
     ]) {
-      test('Retry only the $reason page and keep the other pages', () async {
+      test('Restart chapters with $reason pages, then resume normally', () async {
         source.pages = 3;
-        source.onRequest = (_) => throw StateError('interrupted');
-        await resume(progress: 3, total: 3, files: ['1.webp', ...secondPage, '3.jpg']);
-        expect(source.requests, [2]);
+        source.onRequest = (page) {
+          if (page == 3) throw StateError('interrupted');
+        };
+        await resume(progress: 3, total: 3, files: files);
+        expect(source.requests, [1, 2, 3]);
+        expect(temp.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.jpg', '2.jpg']));
         final download = await database.select(database.downloadTable).getSingle();
         expect(download.progress, 2);
 
         source.onRequest = null;
         await startTask(download);
-        expect(source.requests, [2, 2]);
-        expect(await File(p.join(directory.path, '1.webp')).readAsBytes(), [0]);
+        expect(source.requests, [1, 2, 3, 3]);
+        expect(await File(p.join(directory.path, '1.jpg')).readAsBytes(), [1]);
         expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
-        expect(await File(p.join(directory.path, '3.jpg')).readAsBytes(), [0]);
-        expect(directory.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.webp', '2.jpg', '3.jpg']));
+        expect(await File(p.join(directory.path, '3.jpg')).readAsBytes(), [3]);
         expect(await database.select(database.downloadTable).get(), isEmpty);
       });
     }
@@ -350,9 +350,9 @@ void main() {
 
     test('A page lost during the download keeps the task in the queue', () async {
       source.onRequest = (_) => File(p.join(temp.path, '1.jpg')).deleteSync();
-      await resume(progress: 1, total: 2, files: ['1.jpg', '3.jpg']);
+      await resume(progress: 1, total: 2, files: ['1.jpg']);
       expect(directory.existsSync(), isFalse);
-      expect(await File(p.join(temp.path, '3.jpg')).readAsBytes(), [0]);
+      expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
       expect((await database.select(database.downloadTable).getSingle()).error, contains('imagesNotFound'));
     });
   }, skip: !Platform.isWindows && !Platform.isLinux);

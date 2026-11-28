@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/core/core.dart';
@@ -57,7 +58,7 @@ class DownloadTask {
   bool _canceled = false;
 
   /// 保存漫画章节图片
-  Future<File> _saveImageFile(HttpSourceImage image, Directory dir, String name) async {
+  Future<void> _saveImageFile(HttpSourceImage image, Directory dir, String name) async {
     final fileFromCache = await source.getImageCacheManager(image)?.getFileFromCache(image.url);
     final cachedImage = fileFromCache?.file;
     final String path;
@@ -71,7 +72,7 @@ class DownloadTask {
       path = join(dir.path, '$name.${repaint.type}');
       tempFile = await File('$path$_pageTempSuffix').writeAsBytes(repaint.data, flush: true);
     }
-    return tempFile.rename(path);
+    await tempFile.rename(path);
   }
 
   /// 获取漫画章节图片列表
@@ -111,38 +112,18 @@ class DownloadTask {
     }
   }
 
-  /// 获取可续传的章节图片
-  Future<Map<String, String>> _savedPageNames(Directory temp, List<String> names) async {
-    final filesByName = <String, List<File>>{};
+  /// 检查已保存的连续页数
+  Future<int?> _savedPageCount(Directory temp, List<String> names) async {
+    final saved = <String>[];
     await for (final file in _listPageFiles(temp)) {
       if (file.path.endsWith(_pageTempSuffix)) {
         await file.delete();
-        continue;
+      } else {
+        saved.add(basenameWithoutExtension(file.path));
       }
-      final name = basenameWithoutExtension(file.path);
-      (filesByName[name] ??= []).add(file);
     }
-    final pages = <String, String>{};
-    for (final name in names) {
-      final file = filesByName[name]?.singleOrNull;
-      if (file != null) pages[name] = basename(file.path);
-    }
-    return pages;
-  }
-
-  /// 核对本轮图片并移除旧页
-  Future<void> _finishChapter(Directory temp, Directory dir, Iterable<String> pages) async {
-    final missing = PathSet.of(pages);
-    final oldPages = <File>[];
-    final pageNumber = RegExp(r'^[0-9]+$');
-    await for (final file in _listPageFiles(temp)) {
-      if (!missing.remove(basename(file.path)) && pageNumber.hasMatch(basenameWithoutExtension(file.path))) oldPages.add(file);
-    }
-    if (missing.isNotEmpty) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
-    for (final file in oldPages) {
-      await file.delete();
-    }
-    await temp.rename(dir.path);
+    saved.sort();
+    return listEquals(saved, names.take(saved.length).toList()) ? saved.length : null;
   }
 
   /// 下载章节图片
@@ -162,25 +143,26 @@ class DownloadTask {
     final width = (images.length + 1).toString().length;
     // 不包含文件后缀的本地图片文件名，如：001
     final names = [for (var page = 1; page <= images.length; page++) '$page'.padLeft(width, '0')];
-    // 获取可续传的图片文件名
-    final pages = totalChanged ? <String, String>{} : await _savedPageNames(temp, names);
-    // 章节页数或临时图片与下载记录不符时重置进度
-    if (totalChanged || pages.length != download.progress) {
-      await _updateDownload(download.copyWith(progress: pages.length, total: images.length));
+    // 页码不连续或重复时清空临时目录
+    final saved = totalChanged ? 0 : await _savedPageCount(temp, names);
+    if (saved == null) await downloadService.createTempChapterDir(source, manga, chapter, clear: true);
+    // 获取已保存的连续页数
+    final progress = saved ?? 0;
+    // 页数或进度变化时更新下载记录
+    if (totalChanged || progress != download.progress) {
+      await _updateDownload(download.copyWith(progress: progress, total: images.length));
     }
-    // 只下载缺失或重复的章节图片
-    for (final (index, name) in names.indexed) {
-      // 当前页已有可复用的图片时跳过下载
-      if (pages.containsKey(name)) continue;
+    // 从下一页继续下载
+    for (var index = progress; index < images.length; index++) {
       // 请求图片数据并保存到本地
-      final file = await _saveImageFile(images[index], temp, name);
-      // 记录已保存的图片文件名
-      pages[name] = basename(file.path);
+      await _saveImageFile(images[index], temp, names[index]);
       // 更新章节下载进度
-      await _updateDownload(download.copyWith(progress: pages.length));
+      await _updateDownload(download.copyWith(progress: index + 1));
     }
-    // 图片齐全后完成章节下载
-    await _finishChapter(temp, dir, pages.values);
+    // 检查章节图片是否齐全
+    if (await _savedPageCount(temp, names) != images.length) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+    // 将临时目录改名为正式章节目录
+    await temp.rename(dir.path);
   }
 
   /// 开始下载任务
