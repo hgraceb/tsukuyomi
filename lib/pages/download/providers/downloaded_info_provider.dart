@@ -57,6 +57,7 @@ class DownloadedImages extends _$DownloadedImages {
       // 筛选文件
       if (entity is File) images.add(LocalSourceImage(url: entity.path));
     }
-    return images;
+    // 按补零后的页码文件名排序
+    return images..sort((a, b) => a.url.compareTo(b.url));
   }
 }

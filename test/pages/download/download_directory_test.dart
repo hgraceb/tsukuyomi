@@ -67,6 +67,8 @@ void main() {
       expect(p.basename(temp.path), '${App.prefixTemp}$chapterName');
       expect(utf8.encode(p.basename(temp.path)).length, 248);
       await File(p.join(temp.path, '001.jpg')).writeAsBytes([1, 2, 3]);
+      await File(p.join(temp.path, '003.jpg')).writeAsBytes([3]);
+      await File(p.join(temp.path, '002.webp')).writeAsBytes([2]);
       expect((await service.createTempChapterDir(source, manga, chapter)).path, temp.path);
 
       final downloaded = downloadedChaptersProvider(mangaDir.path);
@@ -79,8 +81,8 @@ void main() {
       container.invalidate(downloaded);
       expect(subscription.read(), {chapterName});
       final images = await container.read(chapterImagesProvider(source, manga, chapter).future);
-      expect(images.single.url, p.join(chapterDir.path, '001.jpg'));
-      expect(await File(images.single.url).readAsBytes(), [1, 2, 3]);
+      expect(images.map((image) => p.basename(image.url)), ['001.jpg', '002.webp', '003.jpg']);
+      expect(await File(images.first.url).readAsBytes(), [1, 2, 3]);
 
       final beforeRemoval = subscription.read();
       await chapterDir.delete(recursive: true);
