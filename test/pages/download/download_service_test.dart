@@ -287,6 +287,18 @@ void main() {
       expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
     }, skip: !Platform.isWindows);
 
+    test('Ignore directory metadata when resuming and reading a chapter', () async {
+      source.onRequest = (_) => File(p.join(temp.path, 'Thumbs.db')).writeAsBytesSync([1]);
+      await resume(progress: 1, total: 2, files: ['1.webp', '.DS_Store']);
+
+      expect(source.requests, [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+      expect(await File(p.join(directory.path, '.DS_Store')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, 'Thumbs.db')).readAsBytes(), [1]);
+      final images = container.read(downloadedImagesProvider(directory.path));
+      expect(images.map((image) => p.basename(image.url)), ['1.webp', '2.jpg']);
+    });
+
     test('Finish a complete chapter without requesting its pages again', () async {
       await resume(progress: 0, total: 2, files: ['2.jpg', '1.webp']);
       expect(source.requests, isEmpty);

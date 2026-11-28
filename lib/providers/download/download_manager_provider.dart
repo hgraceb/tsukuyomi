@@ -10,6 +10,7 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
+import 'package:tsukuyomi/pages/download/download_directory.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
@@ -43,8 +44,6 @@ class DownloadQueue extends _$DownloadQueue {
 class DownloadTask {
   DownloadTask({required this.ref, required this.source, required this.manga, required this.chapter, required this.download});
 
-  static const _pageTempSuffix = '.tmp';
-
   final DownloadManagerRef ref;
 
   final DioHttpSource source;
@@ -65,13 +64,13 @@ class DownloadTask {
     final File temp;
     if (cachedImage != null && await cachedImage.length() > 0) {
       path = join(dir.path, '$name${extension(cachedImage.path)}');
-      temp = await cachedImage.copy('$path$_pageTempSuffix');
+      temp = await cachedImage.copy('$path$downloadPageTempSuffix');
     } else {
       final bytes = await source.getImageBytes(image);
       final repaint = await source.getRepaintBytes(bytes);
       if (repaint.data.isEmpty) throw TsukuyomiDownloadException.emptyImageData(chapter.title, name);
       path = join(dir.path, '$name.${repaint.type}');
-      temp = await File('$path$_pageTempSuffix').writeAsBytes(repaint.data, flush: true);
+      temp = await File('$path$downloadPageTempSuffix').writeAsBytes(repaint.data, flush: true);
     }
     await temp.rename(path);
   }
@@ -117,10 +116,10 @@ class DownloadTask {
   Future<int?> _savedPageCount(Directory temp, List<String> names) async {
     final saved = <String>[];
     await for (final file in _listPageFiles(temp)) {
-      if (file.path.endsWith(_pageTempSuffix)) {
+      if (downloadPageName(file.path) case final name?) {
+        saved.add(name);
+      } else if (file.path.endsWith(downloadPageTempSuffix)) {
         await file.delete();
-      } else {
-        saved.add(basenameWithoutExtension(file.path));
       }
     }
     saved.sort();

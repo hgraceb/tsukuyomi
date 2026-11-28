@@ -54,8 +54,8 @@ class DownloadedImages extends _$DownloadedImages {
     if (!directory.existsSync()) return images;
     // 遍历本地文件列表
     for (final entity in directory.listSync(recursive: false, followLinks: false)) {
-      // 筛选文件
-      if (entity is File) images.add(LocalSourceImage(url: entity.path));
+      // 筛选章节图片文件
+      if (entity is File && downloadPageName(entity.path) != null) images.add(LocalSourceImage(url: entity.path));
     }
     // 按补零后的页码文件名排序
     return images..sort((a, b) => a.url.compareTo(b.url));
