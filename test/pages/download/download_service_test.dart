@@ -204,9 +204,12 @@ void main() {
     Future<void> startTask(DatabaseDownload download) async {
       final manager = container.read(downloadManagerProvider);
       final task = DownloadTask(ref: manager.ref, source: source, manga: _manga, chapter: chapter, download: download);
+      final queue = container.read(downloadQueueProvider.notifier);
+      queue.addTask(task);
       final finished = Completer<void>();
       task.start(finished.complete);
       await finished.future;
+      queue.remove(task);
     }
 
     Future<void> resume({required int progress, required int total, required List<String> files, String? title}) async {
@@ -354,6 +357,19 @@ void main() {
       expect(directory.existsSync(), isFalse);
       expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
       expect((await database.select(database.downloadTable).getSingle()).error, contains('imagesNotFound'));
+    });
+
+    test('Deleting the task after its last progress update keeps the chapter temporary', () async {
+      final finished = resume(progress: 1, total: 2, files: ['1.jpg']);
+      final updates = database.tableUpdates(TableUpdateQuery.onTable(database.downloadTable, limitUpdateKind: UpdateKind.update));
+      final downloads = updates.map((_) => container.read(downloadQueueProvider).single.download);
+      final download = await downloads.firstWhere((download) => download.progress == download.total);
+      await container.read(downloadServiceProvider).deleteDownload(download);
+      await finished;
+
+      expect(directory.existsSync(), isFalse);
+      expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
     });
   }, skip: !Platform.isWindows && !Platform.isLinux);
 

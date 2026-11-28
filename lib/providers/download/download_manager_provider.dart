@@ -77,7 +77,7 @@ class DownloadTask {
 
   /// 获取漫画章节图片列表
   Future<List<HttpSourceImage>> _getChapterImages() async {
-    // 检查任务是否已取消
+    // 检查任务是否已经取消
     if (_canceled) throw const TsukuyomiDownloadException.canceled();
     // 获取章节图片列表数据
     final images = await ref.read(chapterImagesProvider(source, manga, chapter).future);
@@ -161,6 +161,8 @@ class DownloadTask {
     }
     // 检查章节图片是否齐全
     if (await _savedPageCount(temp, names) != images.length) throw TsukuyomiDownloadException.imagesNotFound(chapter.title);
+    // 检查任务是否已经取消
+    if (_canceled) throw const TsukuyomiDownloadException.canceled();
     // 将临时目录改名为正式章节目录
     await temp.rename(dir.path);
   }
