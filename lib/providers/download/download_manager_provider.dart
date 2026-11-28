@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:tsukuyomi/constants/constants.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
@@ -64,13 +65,13 @@ class DownloadTask {
     final File temp;
     if (cachedImage != null && await cachedImage.length() > 0) {
       path = join(dir.path, '$name${extension(cachedImage.path)}');
-      temp = await cachedImage.copy('$path$downloadPageTempSuffix');
+      temp = await cachedImage.copy('$path${App.suffixTemp}');
     } else {
       final bytes = await source.getImageBytes(image);
       final repaint = await source.getRepaintBytes(bytes);
       if (repaint.data.isEmpty) throw TsukuyomiDownloadException.emptyImageData(chapter.title, name);
       path = join(dir.path, '$name.${repaint.type}');
-      temp = await File('$path$downloadPageTempSuffix').writeAsBytes(repaint.data, flush: true);
+      temp = await File('$path${App.suffixTemp}').writeAsBytes(repaint.data, flush: true);
     }
     await temp.rename(path);
   }
@@ -118,7 +119,7 @@ class DownloadTask {
     await for (final file in _listPageFiles(temp)) {
       if (downloadPageName(file.path) case final name?) {
         saved.add(name);
-      } else if (file.path.endsWith(downloadPageTempSuffix)) {
+      } else if (file.path.endsWith(App.suffixTemp)) {
         await file.delete();
       }
     }

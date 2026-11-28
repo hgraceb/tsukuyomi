@@ -13,6 +13,9 @@ abstract class App {
 
   /// 临时文件夹前缀
   static const String prefixTemp = '__temp__';
+
+  /// 临时文件名后缀
+  static const String suffixTemp = '.tmp';
 }
 
 /// 偏好键名
