@@ -15,21 +15,29 @@ extension StringExtension on String {
     return validFullWidth.replaceAllMapped(RegExp(r'[. ]+$'), (m) => m[0]!.replaceAll('.', '․'));
   }
 
-  /// 生成不超过 240 个 UTF-8 字节的下载目录名
+  /// 将漫画或章节标题转换为不超过 240 个 UTF-8 字节的下载目录名
   String get toDownloadDirectoryName {
+    // 目录名和哈希后缀共用的字节上限
     const maxBytes = 240;
+    // 去除首尾空白并替换目录名中的非法字符
     final name = toValidDirectoryName;
     // 每个 UTF-16 码元最多占 3 个 UTF-8 字节，短标题可以直接返回
     if (name.length * 3 <= maxBytes) return name;
+    // 将目录名编码为 UTF-8 字节
     final bytes = utf8.encode(name);
+    // 实际字节数未超过上限时保留完整目录名
     if (bytes.length <= maxBytes) return name;
 
+    // 用完整目录名计算短哈希，区分截断后前缀相同的标题
     final suffix = '...${sha256.convert(bytes).toString().substring(0, 12)}';
+    // 扣除 ASCII 后缀占用的字节，得到前缀的截断位置
     var end = maxBytes - suffix.length;
-    // 如果截断位置位于 UTF-8 字符内部，退回到该字符的起点
+    // 检查截断位置是否落在以二进制 10 开头的 UTF-8 后续字节上
     while ((bytes[end] & 0xc0) == 0x80) {
+      // 向前回退一个字节，直到找到字符起点
       end--;
     }
+    // 解码保留的前缀并拼接哈希后缀
     return '${utf8.decoder.convert(bytes, 0, end)}$suffix';
   }
 }
