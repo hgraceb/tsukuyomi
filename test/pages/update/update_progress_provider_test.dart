@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsukuyomi/constants/constants.dart';
 import 'package:tsukuyomi/database/database.dart' show DatabaseChapter, DatabaseManga;
-import 'package:tsukuyomi/extension/extension.dart';
+import 'package:tsukuyomi/pages/download/download_naming.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/download/providers/download_path_provider.dart';
 import 'package:tsukuyomi/pages/download/providers/downloaded_info_provider.dart';

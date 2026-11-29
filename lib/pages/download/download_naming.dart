@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:path/path.dart';
+import 'package:tsukuyomi/constants/app.dart';
 
-extension StringExtension on String {
+extension DownloadDirectoryName on String {
   /// 去除首尾空白字符并转换为合法的文件夹名称
   String get toValidDirectoryName {
     // 非法字符映射替换
@@ -39,5 +42,17 @@ extension StringExtension on String {
     }
     // 解码保留的前缀并拼接哈希后缀
     return '${utf8.decoder.convert(bytes, 0, end)}$suffix';
+  }
+}
+
+extension DownloadPageName on File {
+  /// 匹配纯数字页码
+  static final _pageNumber = RegExp(r'^[0-9]+$');
+
+  /// 获取章节图片文件名中的页码
+  String? get downloadPageName {
+    if (path.endsWith(App.suffixTemp)) return null;
+    final name = basenameWithoutExtension(path);
+    return _pageNumber.hasMatch(name) ? name : null;
   }
 }
