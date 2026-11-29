@@ -119,11 +119,14 @@ void main() {
     });
   }
 
-  test('An empty 304 response keeps the cached page', () async {
+  test('An empty 304 response skips repainting and keeps the cached page', () async {
     const image = HttpSourceImage(url: 'https://example.invalid/unchanged');
-    final manager = TsukuyomiCacheManager(source, image);
+    final imageSource = _ImageSource()
+      ..statusCode = 304
+      ..data = []
+      ..repaint = (_) => fail('Unexpected repaint of a 304 response');
+    final manager = TsukuyomiCacheManager(imageSource, image);
     await manager.putFile(image.url, Uint8List.fromList([1, 2]), fileExtension: 'jpg');
-    source.repaint = (bytes) async => bytes.copyWith(statusCode: 304, data: []);
     final result = await manager.downloadFile(image.url);
     expect(result.statusCode, 304);
     expect(await result.file.readAsBytes(), [1, 2]);
@@ -158,6 +161,7 @@ void main() {
 }
 
 class _ImageSource extends Fake implements DioHttpSource {
+  int statusCode = 200;
   List<int> data = [0];
   late Future<HttpSourceImageBytes> Function(HttpSourceImageBytes) repaint;
   final requests = <HttpSourceImage>[];
@@ -165,7 +169,7 @@ class _ImageSource extends Fake implements DioHttpSource {
   @override
   Future<HttpSourceImageBytes> getImageBytes(HttpSourceImage image) async {
     requests.add(image);
-    return HttpSourceImageBytes(type: 'jpg', data: data, statusCode: 200, responseHeaders: Headers(), extra: image.extra);
+    return HttpSourceImageBytes(type: 'jpg', data: data, statusCode: statusCode, responseHeaders: Headers(), extra: image.extra);
   }
 
   @override
