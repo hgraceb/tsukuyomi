@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_directory.dart';
 import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
@@ -18,12 +19,10 @@ class DownloadedChapters extends _$DownloadedChapters {
     final chapters = <String>{};
     // 下载路径不存在
     if (!directory.existsSync()) return chapters;
-    // 遍历本地文件列表
-    for (final entity in directory.listSync(recursive: false, followLinks: false)) {
-      // 筛选文件夹
-      if (entity is! Directory) continue;
+    // 遍历本地章节目录
+    for (final chapter in directory.listEntriesSync<Directory>()) {
       // 获取文件夹名称
-      final name = basename(entity.path).trim();
+      final name = basename(chapter.path).trim();
       // 排除临时文件夹
       if (name.isNotEmpty && !name.startsWith(App.prefixTemp)) chapters.add(name);
     }
@@ -53,9 +52,11 @@ class DownloadedImages extends _$DownloadedImages {
     // 章节下载文件夹不存在
     if (!directory.existsSync()) return images;
     // 遍历本地文件列表
-    for (final entity in directory.listSync(recursive: false, followLinks: false)) {
+    for (final file in directory.listEntriesSync<File>()) {
       // 筛选章节图片文件
-      if (entity is File && entity.downloadPageName != null) images.add(LocalSourceImage(url: entity.path));
+      if (file.downloadPageName == null) continue;
+      // 用原章节路径构造阅读器的图片地址
+      images.add(LocalSourceImage(url: join(path, basename(file.path))));
     }
     // 按补零后的页码文件名排序
     return images..sort((a, b) => a.url.compareTo(b.url));
