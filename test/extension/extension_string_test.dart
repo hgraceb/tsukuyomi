@@ -8,6 +8,12 @@ void main() {
     expect(r'  Vol.1\/:*?"<>|...  '.toValidDirectoryName, 'Vol.1⧵Ⳇ꞉⁎？″˂˃ǀ․․․');
   });
 
+  test('Replace each run of ASCII controls with one space and trim the ends', () {
+    for (final separator in ['\n', '\r\n', '\t', '\x00\x1f\x7f']) {
+      expect('\x00Part  1${separator}End\x7f'.toDownloadDirectoryName, 'Part  1 End');
+    }
+  });
+
   test('Keep titles through 240 UTF-8 bytes and hash the full title above the limit', () {
     final ascii = 'a' * 240;
     final emoji = '📖' * 60;

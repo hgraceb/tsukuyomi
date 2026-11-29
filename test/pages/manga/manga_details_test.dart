@@ -30,8 +30,8 @@ void main() {
   });
 
   test('Index reimport preserves source titles and finds a chapter downloaded after refresh', () async {
-    const title = 'First / Second?';
-    const chapterTitle = 'Part: 1 | 2';
+    const title = 'First\r\n/ Second?';
+    const chapterTitle = 'Part:\t1 | 2';
     final index = _json();
     _mangaJson(index)['title'] = title;
     _mockIndex(index);
