@@ -21,5 +21,5 @@ Future<Map<LibrarySource, List<DatabaseManga>>> favoriteMangasGroupBySource(Favo
   if (mangas.isEmpty) return {};
   final groups = groupBy(mangas, (manga) => manga.source);
   final names = await repository.querySourceNames(groups.keys);
-  return groups.map((id, mangas) => MapEntry((id: id, name: names[id]?.split('\n').first ?? '$id'), mangas));
+  return groups.map((id, mangas) => MapEntry((id: id, name: names[id] ?? '$id'), mangas));
 }

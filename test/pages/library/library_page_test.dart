@@ -62,5 +62,5 @@ void main() {
 
 class _Sources extends Fake implements SourceRepository {
   @override
-  Future<Map<int, String>> querySourceNames(Iterable<int> sourceIds) async => {1: 'A\na.dart', 2: 'B\nb.dart', 3: 'C'};
+  Future<Map<int, String>> querySourceNames(Iterable<int> sourceIds) async => {1: 'A', 2: 'B', 3: 'C'};
 }
