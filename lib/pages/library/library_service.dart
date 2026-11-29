@@ -1,10 +1,13 @@
+import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/pages/library/library_repository.dart';
-import 'package:tsukuyomi/pages/source/source_service.dart';
-import 'package:tsukuyomi_source/tsukuyomi_source.dart';
+import 'package:tsukuyomi/pages/source/source_repository.dart';
 
 part 'library_service.g.dart';
+
+/// 书架分组的图源信息
+typedef LibrarySource = ({int id, String name});
 
 @riverpod
 Stream<List<DatabaseManga>> favoriteMangasStream(FavoriteMangasStreamRef ref) {
@@ -12,14 +15,11 @@ Stream<List<DatabaseManga>> favoriteMangasStream(FavoriteMangasStreamRef ref) {
 }
 
 @riverpod
-Future<Map<Source, List<DatabaseManga>>> favoriteMangasGroupBySource(FavoriteMangasGroupBySourceRef ref) async {
+Future<Map<LibrarySource, List<DatabaseManga>>> favoriteMangasGroupBySource(FavoriteMangasGroupBySourceRef ref) async {
+  final repository = ref.watch(sourceRepositoryProvider);
   final mangas = await ref.watch(favoriteMangasStreamProvider.future);
-  final result = <Source, List<DatabaseManga>>{};
-  final sources = <int, Source>{};
-  for (final manga in mangas) {
-    final source = sources[manga.source] ??= await ref.read(sourceByIdProvider(manga.source).future);
-    final mangas = result[source] ??= [];
-    mangas.add(manga);
-  }
-  return result;
+  if (mangas.isEmpty) return {};
+  final groups = groupBy(mangas, (manga) => manga.source);
+  final names = await repository.querySourceNames(groups.keys);
+  return groups.map((id, mangas) => MapEntry((id: id, name: names[id]?.split('\n').first ?? '$id'), mangas));
 }

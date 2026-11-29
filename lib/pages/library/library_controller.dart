@@ -3,7 +3,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
-import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'library_controller.freezed.dart';
 
@@ -27,6 +26,6 @@ class LibraryController extends _$LibraryController with AsyncNotifierMixin {
 class LibraryState with _$LibraryState {
   const factory LibraryState({
     /// 漫画列表
-    required Map<Source, List<DatabaseManga>> mangas,
+    required Map<LibrarySource, List<DatabaseManga>> mangas,
   }) = _LibraryState;
 }
