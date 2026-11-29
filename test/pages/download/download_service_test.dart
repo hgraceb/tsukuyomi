@@ -418,6 +418,7 @@ void main() {
       expect(directory.existsSync(), isFalse);
       expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
       final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 0);
       expect(download.error, TsukuyomiDownloadException.invalidPageNumbers(chapter.title).toString());
     });
 

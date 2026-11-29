@@ -174,8 +174,10 @@ class DownloadTask {
       // 更新章节下载进度
       await _updateDownload(download.copyWith(progress: index + 1));
     }
+    // 按可续传页数更新进度
+    download = download.copyWith(progress: await _savedPageCount(temp, names) ?? 0);
     // 检查章节图片是否齐全
-    if (await _savedPageCount(temp, names) != images.length) throw TsukuyomiDownloadException.invalidPageNumbers(chapter.title);
+    if (download.progress != images.length) throw TsukuyomiDownloadException.invalidPageNumbers(chapter.title);
     // 检查任务是否已经取消
     if (_canceled) throw const TsukuyomiDownloadException.canceled();
     // 将临时目录改名为正式章节目录
