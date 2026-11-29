@@ -231,6 +231,27 @@ void main() {
       await startTask(download);
     }
 
+    test('An empty chapter directory name fails even when another chapter is on disk', () async {
+      final otherChapter = await Directory(p.join(root.path, 'other-chapter')).create();
+      await File(p.join(otherChapter.path, '1.jpg')).writeAsBytes([1]);
+      chapter = _chapter(1, title: '\x7f');
+      await database.into(database.chapterTable).insert(chapter);
+
+      final service = container.read(downloadServiceProvider);
+      final error = const TsukuyomiDownloadException.emptyDirectoryName().toString();
+      final result = await service.enqueueAutoDownloads(source, _manga);
+      expect(result.failedChapters, {chapter.url: error});
+      expect(result.skippedDownloaded, 0);
+
+      final download = _download(1).copyWith(progress: 0, total: 0);
+      await database.into(database.downloadTable).insert(download);
+      await startTask(download);
+      final row = await database.select(database.downloadTable).getSingle();
+      expect(row.error, error);
+      expect(row.progress, 0);
+      expect(source.requests, isEmpty);
+    });
+
     test('Resume from finished files when the database progress is behind', () async {
       source.onRequest = (_) => throw StateError('interrupted');
       await resume(progress: 0, total: 2, files: ['1.webp', '2.webp.tmp']);

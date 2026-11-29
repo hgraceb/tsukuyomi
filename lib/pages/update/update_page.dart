@@ -155,7 +155,7 @@ class _UpdateItem extends ConsumerWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(child: Text(item.mangaTitle, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Expanded(child: Text(item.mangaTitle.trim(), maxLines: 1, overflow: TextOverflow.ellipsis)),
         const SizedBox(width: 8.0),
         Flexible(
           child: Text(

@@ -72,6 +72,15 @@ void main() {
     expect(find.widgetWithIcon(FloatingActionButton, Icons.sync_outlined), findsOneWidget);
   });
 
+  testWidgets('Single-line manga titles trim surrounding whitespace and preserve the stored title', (tester) async {
+    const title = '\n Part  One \t';
+    final report = updateReportFixture(items: [updateReportItemFixture(1).copyWith(mangaTitle: title)]);
+    final container = await _pumpPage(tester, manager: _Manager(), report: report);
+
+    expect(find.text('Part  One'), findsOneWidget);
+    expect(container.read(updateReportStoreProvider)!.items.single.mangaTitle, title);
+  });
+
   testWidgets('Errors and warnings have separate counts and colors without detail dialogs', (tester) async {
     _narrowScreen(tester);
     final container = await _pumpPage(

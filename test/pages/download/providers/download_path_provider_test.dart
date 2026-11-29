@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/download/providers/download_path_provider.dart';
@@ -25,6 +26,13 @@ void main() {
       await useTemporaryDocumentsDirectory();
       container = ProviderContainer();
       addTearDown(container.dispose);
+    });
+
+    test('Reject an empty directory name before joining the parent path or adding the temporary prefix', () async {
+      final service = container.read(downloadServiceProvider);
+      final error = throwsA(isA<DownloadEmptyDirectoryName>());
+      await expectLater(service.getMangaDir(source, manga.copyWith(title: ' \t')), error);
+      await expectLater(service.getTempChapterDir(source, manga, firstChapter.copyWith(title: '\x7f')), error);
     });
 
     test('Resolve the temporary chapter path under the shortened manga directory', () async {

@@ -20,6 +20,9 @@ class TsukuyomiDownloadException with _$TsukuyomiDownloadException implements Ts
   /// 数据库操作失败
   const factory TsukuyomiDownloadException.databaseError(String operator) = DownloadDatabaseError;
 
+  /// 下载目录名为空
+  const factory TsukuyomiDownloadException.emptyDirectoryName() = DownloadEmptyDirectoryName;
+
   /// 章节图片数为零
   const factory TsukuyomiDownloadException.emptyImageList(String chapter) = DownloadEmptyImageList;
 

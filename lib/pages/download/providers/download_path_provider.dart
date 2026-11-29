@@ -4,6 +4,7 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
@@ -19,7 +20,7 @@ class DownloadMangaPath extends _$DownloadMangaPath {
     // 应用下载文件夹路径
     final downloads = join(documents.path, App.name, App.downloadsPath);
     // 漫画下载文件夹路径
-    return Directory(join(downloads, source.name, manga.title.toDownloadDirectoryName));
+    return _downloadDirectory(join(downloads, source.name), manga.title);
   }
 }
 
@@ -30,7 +31,7 @@ class DownloadChapterPath extends _$DownloadChapterPath {
     // 获取漫画下载文件夹路径
     final directory = await ref.watch(downloadMangaPathProvider(source, manga).future);
     // 漫画章节下载文件夹路径
-    return Directory(join(directory.path, chapter.title.toDownloadDirectoryName));
+    return _downloadDirectory(directory.path, chapter.title);
   }
 }
 
@@ -41,6 +42,13 @@ class DownloadChapterTempPath extends _$DownloadChapterTempPath {
     // 获取漫画下载文件夹路径
     final directory = await ref.watch(downloadMangaPathProvider(source, manga).future);
     // 漫画章节下载文件夹路径
-    return Directory(join(directory.path, '${App.prefixTemp}${chapter.title.toDownloadDirectoryName}'));
+    return _downloadDirectory(directory.path, chapter.title, prefix: App.prefixTemp);
   }
+}
+
+/// 根据标题构造下载目录
+Directory _downloadDirectory(String parent, String title, {String prefix = ''}) {
+  final name = title.toDownloadDirectoryName;
+  if (name.isEmpty) throw const TsukuyomiDownloadException.emptyDirectoryName();
+  return Directory(join(parent, '$prefix$name'));
 }
