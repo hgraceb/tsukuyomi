@@ -2,10 +2,15 @@ import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:dio/dio.dart' show Headers;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/open.dart'; // ignore: depend_on_referenced_packages
+import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_repository.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
@@ -30,11 +35,11 @@ const _manga = DatabaseManga(
   lastCheckAt: null,
 );
 
-DatabaseChapter _chapter(int id, {bool public = true}) => DatabaseChapter(
+DatabaseChapter _chapter(int id, {bool public = true, String? title}) => DatabaseChapter(
   id: id,
   manga: 1,
   index: 0,
-  title: 'chapter-title-$id',
+  title: title ?? 'chapter-title-$id',
   url: 'chapter-url-$id',
   date: 'chapter-date',
   public: public,
@@ -132,7 +137,8 @@ void main() {
       final result = await service.enqueueAutoDownloads(source, _manga);
       expect(result, const DownloadEnqueueResult(enqueuedCount: 1));
 
-      final temp = await service.createTempChapterDir(source, _manga, chapter);
+      final temp = await service.getTempChapterDir(source, _manga, chapter);
+      await temp.create(recursive: true);
       await File('${temp.path}/001.jpg').writeAsBytes([1, 2, 3]);
       final directory = await service.getChapterDir(source, _manga, chapter);
       if (completed) await temp.rename(directory.path);
@@ -151,11 +157,299 @@ void main() {
         expect(await File('${directory.path}/001.jpg').readAsBytes(), [1, 2, 3]);
       } else {
         expect(requests, 1);
-        expect(rows.single.error, contains('imagesNotFound'));
+        expect(rows.single.error, TsukuyomiDownloadException.emptyImageList(chapter.title).toString());
         expect(downloaded.read(), isEmpty);
       }
     });
   }
+
+  group('Resume chapter downloads', () {
+    late DatabaseChapter chapter;
+    late _Database database;
+    late _HttpSource source;
+    late ProviderContainer container;
+    late Directory root;
+    late Directory temp;
+    late Directory directory;
+
+    setUpAll(() async {
+      final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final cache = await Directory.systemTemp.createTemp('tsukuyomi-resume-cache-');
+      messenger.setMockMethodCallHandler(channel, (_) async => cache.path);
+      final imageCache = TsukuyomiCacheManager(_HttpSource(), const HttpSourceImage(url: 'page'));
+      await imageCache.getFileFromCache('page');
+      addTearDown(() async {
+        await imageCache.dispose();
+        messenger.setMockMethodCallHandler(channel, null);
+        await cache.delete(recursive: true);
+      });
+    });
+
+    setUp(() async {
+      if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
+      root = await Directory.systemTemp.createTemp('tsukuyomi-resume-');
+      source = _HttpSource();
+      database = _Database();
+      container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          downloadMangaPathProvider(source, _manga).overrideWith(() => _MangaPath(root)),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await database.close();
+        await root.delete(recursive: true);
+      });
+      await database.into(database.mangaTable).insert(_manga);
+    });
+
+    Future<void> startTask(DatabaseDownload download) async {
+      final manager = container.read(downloadManagerProvider);
+      final task = DownloadTask(ref: manager.ref, source: source, manga: _manga, chapter: chapter, download: download);
+      final queue = container.read(downloadQueueProvider.notifier);
+      queue.addTask(task);
+      final finished = Completer<void>();
+      task.start(finished.complete);
+      await finished.future;
+      queue.remove(task);
+    }
+
+    Future<void> resume({required int progress, required int total, required List<String> files, String? title}) async {
+      chapter = _chapter(1, title: title);
+      await database.into(database.chapterTable).insert(chapter);
+      final service = container.listen(downloadServiceProvider, (_, _) {}).read();
+      temp = await service.getTempChapterDir(source, _manga, chapter);
+      await temp.create(recursive: true);
+      directory = await service.getChapterDir(source, _manga, chapter);
+      for (final name in files) {
+        await File(p.join(temp.path, name)).writeAsBytes([0]);
+      }
+      final download = _download(1).copyWith(progress: progress, total: total);
+      await database.into(database.downloadTable).insert(download);
+      await startTask(download);
+    }
+
+    test('Resume from finished files when the database progress is behind', () async {
+      source.onRequest = (_) => throw StateError('interrupted');
+      await resume(progress: 0, total: 2, files: ['1.webp', '2.webp.tmp']);
+      expect(source.requests, [2]);
+      expect(await File(p.join(temp.path, '2.webp.tmp')).exists(), isFalse);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 1);
+
+      source.onRequest = null;
+      await startTask(download);
+      expect(source.requests, [2, 2]);
+      expect(await File(p.join(directory.path, '1.webp')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
+      expect(directory.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.webp', '2.jpg']));
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    for (final cached in [false, true]) {
+      final origin = cached ? 'cache' : 'network';
+      test('Stage a page from the $origin before renaming it', () async {
+        final bytes = cached ? [7] : [1];
+        if (cached) {
+          final cache = TsukuyomiCacheManager(source, const HttpSourceImage(url: '1'));
+          await cache.putFile('1', Uint8List.fromList(bytes), fileExtension: 'jpg');
+          addTearDown(() => cache.removeFile('1'));
+        }
+        final service = container.listen(downloadServiceProvider, (_, _) {}).read();
+        final staging = await service.getTempChapterDir(source, _manga, _chapter(1));
+        final blocked = await Directory(p.join(staging.path, '1.jpg')).create(recursive: true);
+        await resume(progress: 0, total: 2, files: []);
+        final download = await database.select(database.downloadTable).getSingle();
+        expect(download.progress, 0);
+        expect(download.error, contains('1.jpg'));
+        expect(await File(p.join(staging.path, '1.jpg.tmp')).readAsBytes(), bytes);
+
+        await blocked.delete();
+        await startTask(download);
+        expect(source.requests, cached ? [2] : [1, 1, 2]);
+        expect(await File(p.join(directory.path, '1.jpg')).readAsBytes(), bytes);
+        expect(await database.select(database.downloadTable).get(), isEmpty);
+      });
+    }
+
+    test('Resume and finish when only the temporary directory needs a Windows long path', () async {
+      // 正式目录为 250 个字符，临时目录加上枚举用的通配符后达到 260 个字符
+      final title = 'c' * (250 - root.path.length - 1);
+      await resume(progress: 1, total: 2, files: ['1.webp'], title: title);
+      expect(directory.path.length, 250);
+      expect(temp.path.length, 258);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+      expect(source.requests, [2]);
+      expect(directory.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.webp', '2.jpg']));
+      expect(await File(p.join(directory.path, '1.webp')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
+    }, skip: !Platform.isWindows);
+
+    test('Ignore directory metadata when resuming and reading a chapter', () async {
+      source.onRequest = (_) => File(p.join(temp.path, 'Thumbs.db')).writeAsBytesSync([1]);
+      await resume(progress: 1, total: 2, files: ['1.webp', '.DS_Store']);
+
+      expect(source.requests, [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+      expect(await File(p.join(directory.path, '.DS_Store')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, 'Thumbs.db')).readAsBytes(), [1]);
+      final images = container.read(downloadedImagesProvider(directory.path));
+      expect(images.map((image) => p.basename(image.url)), ['1.webp', '2.jpg']);
+    });
+
+    test('Finish a complete chapter without requesting its pages again', () async {
+      await resume(progress: 0, total: 2, files: ['2.jpg', '1.webp']);
+      expect(source.requests, isEmpty);
+      expect(await File(p.join(directory.path, '1.webp')).readAsBytes(), [0]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [0]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    test('Fetch the page from the source when its cached image is empty', () async {
+      source.pages = 1;
+      final cache = TsukuyomiCacheManager(source, const HttpSourceImage(url: '1'));
+      await cache.putFile('1', Uint8List(0), fileExtension: 'jpg');
+      addTearDown(() => cache.removeFile('1'));
+      await resume(progress: 0, total: 0, files: []);
+
+      expect(source.requests, [1]);
+      expect(await File(p.join(directory.path, '1.jpg')).readAsBytes(), [1]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    test('An empty image response stops at the failed page before repainting it', () async {
+      source.pages = 3;
+      source.imageBytes = [];
+      source.onRepaint = (_) => throw StateError('Unexpected repaint of an empty response');
+      await resume(progress: 1, total: 3, files: ['1.webp']);
+
+      expect(source.requests, [2]);
+      expect(temp.listSync().map((file) => p.basename(file.path)), ['1.webp']);
+      expect(directory.existsSync(), isFalse);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 1);
+      expect(download.error, TsukuyomiDownloadException.emptyImageData(chapter.title, '2').toString());
+
+      source.imageBytes = null;
+      source.onRepaint = null;
+      await startTask(download);
+      expect(source.requests, [2, 2, 3]);
+      expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    test('An empty repaint result stops at the failed page before writing it', () async {
+      source.onRepaint = (bytes) => bytes.copyWith(data: []);
+      await resume(progress: 1, total: 2, files: ['1.webp']);
+
+      expect(source.requests, [2]);
+      expect(temp.listSync().map((file) => p.basename(file.path)), ['1.webp']);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 1);
+      expect(download.error, TsukuyomiDownloadException.emptyImageData(chapter.title, '2').toString());
+    });
+
+    for (final (reason, files) in [
+      ('missing', ['1.webp', '3.jpg']),
+      ('duplicate', ['1.webp', '2.jpg', '2.webp']),
+      ('extra', ['1.webp', '2.jpg', '3.jpg', '4.jpg']),
+    ]) {
+      test('Restart chapters with $reason pages, then resume normally', () async {
+        source.pages = 3;
+        source.onRequest = (page) {
+          if (page == 3) throw StateError('interrupted');
+        };
+        await resume(progress: 3, total: 3, files: files);
+        expect(source.requests, [1, 2, 3]);
+        expect(temp.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.jpg', '2.jpg']));
+        final download = await database.select(database.downloadTable).getSingle();
+        expect(download.progress, 2);
+
+        source.onRequest = null;
+        await startTask(download);
+        expect(source.requests, [1, 2, 3, 3]);
+        expect(await File(p.join(directory.path, '1.jpg')).readAsBytes(), [1]);
+        expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
+        expect(await File(p.join(directory.path, '3.jpg')).readAsBytes(), [3]);
+        expect(await database.select(database.downloadTable).get(), isEmpty);
+      });
+    }
+
+    test('Clear the temporary directory before fetching a shorter chapter', () async {
+      final title = 'c' * (250 - root.path.length - 1);
+      var oldPagePresent = true;
+      source.onRequest = (page) {
+        if (page == 1) oldPagePresent = File(p.join(temp.path, '3.jpg')).existsSync();
+      };
+      await resume(progress: 3, total: 4, files: ['1.jpg', '2.webp', '3.jpg'], title: title);
+      expect(oldPagePresent, isFalse);
+      expect(source.requests, [1, 2]);
+      expect(directory.listSync().map((file) => p.basename(file.path)), unorderedEquals(['1.jpg', '2.jpg']));
+    });
+
+    for (final (oldTotal, newTotal, oldName, newName) in [(8, 9, '1', '01'), (98, 99, '01', '001')]) {
+      test('Clear old filenames and resume the download from $oldTotal to $newTotal pages', () async {
+        source.pages = newTotal;
+        source.onRequest = (page) {
+          if (page == 2) throw StateError('interrupted');
+        };
+        await resume(progress: 1, total: oldTotal, files: ['$oldName.jpg']);
+        expect(directory.existsSync(), isFalse);
+        expect(await File(p.join(temp.path, '$oldName.jpg')).exists(), isFalse);
+        expect(await File(p.join(temp.path, '$newName.jpg')).readAsBytes(), [1]);
+        final download = await database.select(database.downloadTable).getSingle();
+        expect(download.progress, 1);
+        expect(download.error, contains('interrupted'));
+
+        source.onRequest = null;
+        source.requests.clear();
+        await startTask(download);
+        expect(source.requests, [for (var i = 2; i <= newTotal; i++) i]);
+        final names = [for (var i = 1; i <= newTotal; i++) '${i.toString().padLeft(newName.length, '0')}.jpg'];
+        expect(directory.listSync().map((file) => p.basename(file.path)), unorderedEquals(names));
+      });
+    }
+
+    test('A page lost during the download keeps the task in the queue', () async {
+      source.onRequest = (_) => File(p.join(temp.path, '1.jpg')).deleteSync();
+      await resume(progress: 1, total: 2, files: ['1.jpg']);
+      expect(directory.existsSync(), isFalse);
+      expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 0);
+      expect(download.error, TsukuyomiDownloadException.invalidPageNumbers(chapter.title).toString());
+    });
+
+    for (final (reason, total, file) in [('changed page count', 3, '1.jpg'), ('missing first page', 2, '2.jpg')]) {
+      test('Deleting the task before the page list returns preserves saved files ($reason)', () async {
+        source.onChapterImages = () async {
+          final download = container.read(downloadQueueProvider).single.download;
+          await container.read(downloadServiceProvider).deleteDownload(download);
+        };
+        await resume(progress: 1, total: total, files: [file]);
+
+        expect(await File(p.join(temp.path, file)).readAsBytes(), [0]);
+        expect(source.requests, isEmpty);
+        expect(directory.existsSync(), isFalse);
+        expect(await database.select(database.downloadTable).get(), isEmpty);
+      });
+    }
+
+    test('Deleting the task after its last progress update keeps the chapter temporary', () async {
+      final finished = resume(progress: 1, total: 2, files: ['1.jpg']);
+      final updates = database.tableUpdates(TableUpdateQuery.onTable(database.downloadTable, limitUpdateKind: UpdateKind.update));
+      final downloads = updates.map((_) => container.read(downloadQueueProvider).single.download);
+      final download = await downloads.firstWhere((download) => download.progress == download.total);
+      await container.read(downloadServiceProvider).deleteDownload(download);
+      await finished;
+
+      expect(directory.existsSync(), isFalse);
+      expect(await File(p.join(temp.path, '2.jpg')).readAsBytes(), [2]);
+      expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+  }, skip: !Platform.isWindows && !Platform.isLinux);
 
   for (final failed in [null, _download(1, error: 'failed')]) {
     final action = failed == null ? 'queued' : 'resumed';
@@ -300,8 +594,32 @@ class _Database extends TsukuyomiDatabase {
 }
 
 class _HttpSource extends Fake implements DioHttpSource {
+  int pages = 2;
+  List<int>? imageBytes;
+  final requests = <int>[];
+  Future<void> Function()? onChapterImages;
+  void Function(int)? onRequest;
+  HttpSourceImageBytes Function(HttpSourceImageBytes)? onRepaint;
+
   @override
   int get id => 1;
+
+  @override
+  Future<HttpSourceChapterImages> getChapterImages(HttpSourceChapter chapter) async {
+    await onChapterImages?.call();
+    return HttpSourceChapterImages(images: [for (var i = 1; i <= pages; i++) HttpSourceImage(url: '$i')]);
+  }
+
+  @override
+  Future<HttpSourceImageBytes> getImageBytes(HttpSourceImage image) async {
+    final page = int.parse(image.url);
+    requests.add(page);
+    onRequest?.call(page);
+    return HttpSourceImageBytes(type: 'jpg', data: imageBytes ?? [page], statusCode: 200, responseHeaders: Headers());
+  }
+
+  @override
+  Future<HttpSourceImageBytes> getRepaintBytes(HttpSourceImageBytes bytes) async => onRepaint?.call(bytes) ?? bytes;
 }
 
 class _MangaPath extends DownloadMangaPath {

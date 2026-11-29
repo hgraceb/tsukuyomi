@@ -29,11 +29,9 @@ class DownloadService {
     return ref.read(downloadChapterPathProvider(source, manga, chapter).future);
   }
 
-  /// 创建章节临时文件夹路径
-  Future<Directory> createTempChapterDir(Source source, DatabaseManga manga, DatabaseChapter chapter) async {
-    final temp = await ref.read(downloadChapterTempPathProvider(source, manga, chapter).future);
-    if (!temp.existsSync()) temp.createSync(recursive: true);
-    return temp;
+  /// 获取章节临时文件夹路径
+  Future<Directory> getTempChapterDir(Source source, DatabaseManga manga, DatabaseChapter chapter) {
+    return ref.read(downloadChapterTempPathProvider(source, manga, chapter).future);
   }
 
   /// 更新章节下载数据
