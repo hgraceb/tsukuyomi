@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -6,7 +5,7 @@ import 'dart:ui';
 import 'package:charset/charset.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/painting.dart' as painting;
 import 'package:flutter_cache_manager/src/web/mime_converter.dart'; // ignore: implementation_imports
 import 'package:image/image.dart' as img;
 import 'package:tsukuyomi_html/dom.dart';
@@ -105,14 +104,7 @@ abstract class DioHttpSource extends HttpSource {
 
   @override
   Future<Image> resolveImageBytes(List<int> bytes) {
-    final completer = Completer<Image>();
-    final imageProvider = MemoryImage(bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
-    // TODO 判断是否需要添加错误处理
-    imageProvider.resolve(ImageConfiguration.empty).addListener(ImageStreamListener((info, synchronousCall) {
-      completer.complete(info.image);
-      imageProvider.evict();
-    }));
-    return completer.future;
+    return painting.decodeImageFromList(bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
   }
 
   @override

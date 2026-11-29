@@ -98,6 +98,40 @@ void main() {
     expect(source.requests, [image]);
   });
 
+  for (final emptyResponse in [true, false]) {
+    final stage = emptyResponse ? 'response' : 'repaint result';
+    test('An empty $stage leaves the page uncached and allows a new request', () async {
+      final image = HttpSourceImage(url: 'https://example.invalid/empty-$emptyResponse');
+      final imageSource = _ImageSource()..data = emptyResponse ? [] : [1];
+      final manager = TsukuyomiCacheManager(imageSource, image);
+      imageSource.repaint = (bytes) async {
+        if (bytes.data.isEmpty) throw StateError('Unexpected repaint of an empty response');
+        return bytes.copyWith(data: []);
+      };
+      await expectLater(manager.getImageFile(image.url).single, throwsFormatException);
+      expect(await manager.getFileFromCache(image.url), isNull);
+
+      imageSource.data = [1, 2];
+      imageSource.repaint = (bytes) async => bytes;
+      final result = await manager.getImageFile(image.url).single as FileInfo;
+      expect(await result.file.readAsBytes(), [1, 2]);
+      expect(imageSource.requests, [image, image]);
+    });
+  }
+
+  test('An empty 304 response skips repainting and keeps the cached page', () async {
+    const image = HttpSourceImage(url: 'https://example.invalid/unchanged');
+    final imageSource = _ImageSource()
+      ..statusCode = 304
+      ..data = []
+      ..repaint = (_) => fail('Unexpected repaint of a 304 response');
+    final manager = TsukuyomiCacheManager(imageSource, image);
+    await manager.putFile(image.url, Uint8List.fromList([1, 2]), fileExtension: 'jpg');
+    final result = await manager.downloadFile(image.url);
+    expect(result.statusCode, 304);
+    expect(await result.file.readAsBytes(), [1, 2]);
+  });
+
   test('The cache stores repainted bytes and honors mixed-case response headers', () async {
     final headers = Headers.fromMap({
       'Cache-Control': ['max-age=30'],
@@ -127,13 +161,15 @@ void main() {
 }
 
 class _ImageSource extends Fake implements DioHttpSource {
+  int statusCode = 200;
+  List<int> data = [0];
   late Future<HttpSourceImageBytes> Function(HttpSourceImageBytes) repaint;
   final requests = <HttpSourceImage>[];
 
   @override
   Future<HttpSourceImageBytes> getImageBytes(HttpSourceImage image) async {
     requests.add(image);
-    return HttpSourceImageBytes(type: 'jpg', data: [0], statusCode: 200, responseHeaders: Headers(), extra: image.extra);
+    return HttpSourceImageBytes(type: 'jpg', data: data, statusCode: statusCode, responseHeaders: Headers(), extra: image.extra);
   }
 
   @override

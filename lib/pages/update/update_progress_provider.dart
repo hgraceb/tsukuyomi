@@ -36,6 +36,7 @@ class UpdateProgressCache {
     return value;
   }
 
+  /// 优先显示原有失败结果，其次显示进度读取警告
   UpdateOutcome outcomeFor(UpdateReportItem item) {
     if (item.outcome.isFailure || !item.outcome.canReadProgress) return item.outcome;
     return _items[item.mangaId]?.hasError == true ? UpdateOutcome.progressError : item.outcome;
