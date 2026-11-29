@@ -4,31 +4,42 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart'; // ignore: depend_on_referenced_packages
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
-import 'package:tsukuyomi/pages/download/download_directory.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/download/providers/downloaded_info_provider.dart';
 import 'package:tsukuyomi/source/delegate/source_stub.dart';
 
+import '../../fixtures/download_fixtures.dart';
 import '../../fixtures/update_fixtures.dart';
 
 void main() {
   final title = 'A${'字' * 96}XYZ';
   final name = 'A${'字' * 74}...b199c447493c';
 
+  test('Map reserved characters and trailing dots while preserving internal dots', () {
+    expect(r'  Vol.1\/:*?"<>|...  '.toValidDirectoryName, 'Vol.1⧵Ⳇ꞉⁎？″˂˃ǀ․․․');
+  });
+
   test('Keep titles through 240 UTF-8 bytes and hash the full title above the limit', () {
     final ascii = 'a' * 240;
     final emoji = '📖' * 60;
-    expect(downloadDirectoryName(ascii), ascii);
-    expect(downloadDirectoryName(emoji), emoji);
-    expect(downloadDirectoryName('${ascii}a'), startsWith('${'a' * 225}...'));
-    expect(utf8.encode(downloadDirectoryName('${ascii}a')).length, 240);
-    expect(downloadDirectoryName('${ascii}b'), isNot(downloadDirectoryName('${ascii}a')));
-    expect(downloadDirectoryName('$emoji📖'), startsWith('${'📖' * 56}...'));
-    expect(downloadDirectoryName(title), name);
+    expect(ascii.toDownloadDirectoryName, ascii);
+    expect(emoji.toDownloadDirectoryName, emoji);
+    expect('${ascii}a'.toDownloadDirectoryName, startsWith('${'a' * 225}...'));
+    expect(utf8.encode('${ascii}a'.toDownloadDirectoryName).length, 240);
+    expect('${ascii}b'.toDownloadDirectoryName, isNot('${ascii}a'.toDownloadDirectoryName));
+    expect('$emoji📖'.toDownloadDirectoryName, startsWith('${'📖' * 56}...'));
+    expect(title.toDownloadDirectoryName, name);
     expect(utf8.encode(name).length, 238);
+  });
+
+  test('Apply the byte limit and hash to the mapped directory name', () {
+    expect(('?' * 80).toDownloadDirectoryName, '？' * 80);
+    final expected = '${'？' * 75}...0467ce8638eb';
+    expect(('?' * 81).toDownloadDirectoryName, expected);
+    expect(('？' * 81).toDownloadDirectoryName, expected);
   });
 
   group('Download directories', () {
@@ -38,15 +49,9 @@ void main() {
     final firstChapter = chaptersFixture(manga.id).first;
 
     setUp(() async {
-      final documents = await Directory.systemTemp.createTemp('tsukuyomi-download-');
-      final paths = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _DownloadPaths(documents.path);
+      await useTemporaryDocumentsDirectory();
       container = ProviderContainer();
-      addTearDown(() async {
-        container.dispose();
-        PathProviderPlatform.instance = paths;
-        await documents.delete(recursive: true);
-      });
+      addTearDown(container.dispose);
     });
 
     test('Resolve the temporary chapter path under the shortened manga directory', () async {
@@ -92,13 +97,4 @@ void main() {
       expect(subscription.read(), isEmpty);
     });
   });
-}
-
-class _DownloadPaths extends PathProviderPlatform {
-  _DownloadPaths(this.path);
-
-  final String path;
-
-  @override
-  Future<String> getApplicationDocumentsPath() async => path;
 }

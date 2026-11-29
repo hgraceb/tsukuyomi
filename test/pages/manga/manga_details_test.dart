@@ -6,16 +6,20 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/open.dart'; // ignore: depend_on_referenced_packages
 import 'package:tsukuyomi/constants/mock.dart';
 import 'package:tsukuyomi/database/database.dart';
+import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
 import 'package:tsukuyomi/pages/chapter/providers/chapter_sync_with_source.dart';
+import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_repository.dart';
 import 'package:tsukuyomi/pages/manga/manga_service.dart';
 import 'package:tsukuyomi/providers/update/update_service.dart';
 import 'package:tsukuyomi/providers/update/update_state.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
+import '../../fixtures/download_fixtures.dart';
 import '../../fixtures/update_fixtures.dart';
 
 void main() {
@@ -23,6 +27,54 @@ void main() {
 
   setUpAll(() {
     if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
+  });
+
+  test('Index reimport preserves source titles and finds a chapter downloaded after refresh', () async {
+    const title = 'First / Second?';
+    const chapterTitle = 'Part: 1 | 2';
+    final index = _json();
+    _mangaJson(index)['title'] = title;
+    _mockIndex(index);
+
+    final documents = await useTemporaryDocumentsDirectory();
+    final file = File(p.join(documents.path, 'library.sqlite'));
+    final source = UpdateSourceFixture(
+      chapters: [const HttpSourceChapter(url: 'chapter-url', name: chapterTitle)],
+    );
+    final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
+    final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
+    try {
+      final seeded = await _read(container);
+      expect(seeded.title, title);
+      await container.read(chapterSyncWithSourceProvider(source, seeded)).sync();
+      final refreshed = await _read(container);
+      final chapter = await database.select(database.chapterTable).getSingle();
+      expect((refreshed.title, chapter.title), (title, chapterTitle));
+
+      final service = container.read(downloadServiceProvider);
+      final temp = await service.getTempChapterDir(source, refreshed, chapter);
+      final dir = await service.getChapterDir(source, refreshed, chapter);
+      expect(p.basename(dir.parent.path), 'First Ⳇ Second？');
+      expect(p.basename(dir.path), 'Part꞉ 1 ǀ 2');
+      await temp.create(recursive: true);
+      await File(p.join(temp.path, '001.jpg')).writeAsBytes([1, 2, 3]);
+      await temp.rename(dir.path);
+    } finally {
+      container.dispose();
+      await database.close();
+    }
+
+    final reopened = TsukuyomiDatabase.forTesting(NativeDatabase(file));
+    final reader = ProviderContainer(overrides: [databaseProvider.overrideWithValue(reopened)]);
+    addTearDown(() async {
+      reader.dispose();
+      await reopened.close();
+    });
+    final manga = await _read(reader);
+    final chapter = await reopened.select(reopened.chapterTable).getSingle();
+    expect((manga.title, chapter.title), (title, chapterTitle));
+    final images = await reader.read(chapterImagesProvider(source, manga, chapter).future);
+    expect(await File(images.single.url).readAsBytes(), [1, 2, 3]);
   });
 
   for (final automatic in [false, true]) {
@@ -376,6 +428,18 @@ Future<ProviderContainer> _seed({bool omitDetails = false}) async {
       manga.remove(key);
     }
   }
+  _mockIndex(json);
+  final database = TsukuyomiDatabase.forTesting(NativeDatabase.memory());
+  final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
+  addTearDown(() async {
+    container.dispose();
+    await database.close();
+  });
+  await database.select(database.sourceTable).get();
+  return container;
+}
+
+void _mockIndex(List<dynamic> json) {
   final assets = {'assets/sources/index.json': jsonEncode(json), 'assets/sources/example.dart': 'main() => null;'};
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   rootBundle.clear();
@@ -384,17 +448,10 @@ Future<ProviderContainer> _seed({bool omitDetails = false}) async {
     final content = assets[key];
     return content == null ? null : ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
   });
-
-  final database = TsukuyomiDatabase.forTesting(NativeDatabase.memory());
-  final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
-  addTearDown(() async {
-    container.dispose();
-    await database.close();
+  addTearDown(() {
     rootBundle.clear();
     messenger.setMockMessageHandler('flutter/assets', null);
   });
-  await database.select(database.sourceTable).get();
-  return container;
 }
 
 Future<DatabaseManga> _read(ProviderContainer container) => container.read(mangaRepositoryProvider).queryManga(1600);

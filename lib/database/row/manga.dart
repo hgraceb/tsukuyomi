@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:tsukuyomi/database/database.dart';
-import 'package:tsukuyomi/extension/extension_string.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'manga.freezed.dart';
@@ -48,7 +47,7 @@ extension SourceMangaExtension on SourceManga {
     final manga = this;
     final details = manga is SourceMangaDetails ? manga : null;
     return MangaTableCompanion(
-      title: Value(name.toValidDirectoryName),
+      title: Value(name),
       cover: Value(cover),
       status: Value.absentIfNull(details?.status),
       description: Value.absentIfNull(details?.description),

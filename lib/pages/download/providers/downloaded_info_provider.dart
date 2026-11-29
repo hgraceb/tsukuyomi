@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/constants/constants.dart';
-import 'package:tsukuyomi/pages/download/download_directory.dart';
+import 'package:tsukuyomi/extension/extension.dart';
+import 'package:tsukuyomi/pages/download/download_page_name.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'downloaded_info_provider.g.dart';
@@ -31,8 +32,8 @@ class DownloadedChapters extends _$DownloadedChapters {
   }
 
   void update(String title) {
-    if (title.isEmpty) return;
-    final chapter = downloadDirectoryName(title);
+    final chapter = title.toDownloadDirectoryName;
+    if (chapter.isEmpty) return;
     final exists = Directory(join(path, chapter)).existsSync();
     if (exists && !state.contains(chapter)) {
       state = {...state, chapter};
