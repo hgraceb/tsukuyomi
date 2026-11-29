@@ -13,8 +13,10 @@ import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
 import 'package:tsukuyomi/pages/chapter/providers/chapter_sync_with_source.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
+import 'package:tsukuyomi/pages/manga/manga_controller.dart';
 import 'package:tsukuyomi/pages/manga/manga_repository.dart';
 import 'package:tsukuyomi/pages/manga/manga_service.dart';
+import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi/providers/update/update_service.dart';
 import 'package:tsukuyomi/providers/update/update_state.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
@@ -39,7 +41,8 @@ void main() {
     final documents = await useTemporaryDocumentsDirectory();
     final file = File(p.join(documents.path, 'library.sqlite'));
     final source = UpdateSourceFixture(
-      chapters: [const HttpSourceChapter(url: 'chapter-url', name: chapterTitle)],
+      id: MockSource.fromJson(index.single).id,
+      chapters: [const HttpSourceChapter(url: 'chapter-url', name: chapterTitle, public: false)],
     );
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
     final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
@@ -65,7 +68,12 @@ void main() {
     }
 
     final reopened = TsukuyomiDatabase.forTesting(NativeDatabase(file));
-    final reader = ProviderContainer(overrides: [databaseProvider.overrideWithValue(reopened)]);
+    final reader = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(reopened),
+        sourceByIdProvider(source.id).overrideWith((ref) async => source),
+      ],
+    );
     addTearDown(() async {
       reader.dispose();
       await reopened.close();
@@ -73,6 +81,10 @@ void main() {
     final manga = await _read(reader);
     final chapter = await reopened.select(reopened.chapterTable).getSingle();
     expect((manga.title, chapter.title), (title, chapterTitle));
+    final details = reader.listen(mangaControllerProvider(manga.id.toString()).future, (_, _) {});
+    final row = (await details.read()).chapters.single;
+    expect(row.downloaded, isTrue);
+    expect(row.enabled, isTrue);
     final images = await reader.read(chapterImagesProvider(source, manga, chapter).future);
     expect(await File(images.single.url).readAsBytes(), [1, 2, 3]);
   });
