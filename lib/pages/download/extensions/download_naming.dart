@@ -4,8 +4,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
 import 'package:tsukuyomi/constants/app.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 
-extension DownloadDirectoryName on String {
+extension DownloadTitleExtension on String {
   /// 去除首尾空白字符并转换为合法的文件夹名称
   String get toValidDirectoryName {
     // 非法字符映射替换
@@ -42,6 +43,13 @@ extension DownloadDirectoryName on String {
     }
     // 解码保留的前缀并拼接哈希后缀
     return '${utf8.decoder.convert(bytes, 0, end)}$suffix';
+  }
+
+  /// 根据标题构造下载目录
+  Directory toDownloadDirectory(String parentPath, {String prefix = ''}) {
+    final name = toDownloadDirectoryName;
+    if (name.isEmpty) throw const TsukuyomiDownloadException.emptyDirectoryName();
+    return Directory(join(parentPath, '$prefix$name'));
   }
 }
 

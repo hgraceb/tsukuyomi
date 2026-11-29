@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/constants/constants.dart';
-import 'package:tsukuyomi/pages/download/download_naming.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'downloaded_info_provider.g.dart';

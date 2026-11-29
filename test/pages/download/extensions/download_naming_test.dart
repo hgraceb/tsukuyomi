@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tsukuyomi/pages/download/download_naming.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 
 void main() {
   test('Map reserved characters and trailing dots while preserving internal dots', () {
