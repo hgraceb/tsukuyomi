@@ -67,9 +67,7 @@ class DownloadTask {
       path = join(dir.path, '$name${extension(cachedImage.path)}');
       temp = await cachedImage.copy('$path${App.suffixTemp}');
     } else {
-      final bytes = await source.getImageBytes(image);
-      if (bytes.data.isEmpty) throw TsukuyomiDownloadException.emptyImageData(chapter.title, name);
-      final repaint = await source.getRepaintBytes(bytes);
+      final repaint = await source.getPageImageBytes(image);
       if (repaint.data.isEmpty) throw TsukuyomiDownloadException.emptyImageData(chapter.title, name);
       path = join(dir.path, '$name.${repaint.type}');
       temp = await File('$path${App.suffixTemp}').writeAsBytes(repaint.data, flush: true);

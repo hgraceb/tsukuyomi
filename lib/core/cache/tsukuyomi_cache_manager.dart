@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:pool/pool.dart';
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/forward/flutter_cache_manager/cache_store.dart';
 import 'package:tsukuyomi/forward/flutter_cache_manager/web_helper.dart';
 import 'package:tsukuyomi/forward/http/http.dart';
@@ -39,11 +40,11 @@ class _DioFileService extends FileService {
   @override
   Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) {
     return _pool.withResource(() async {
-      final imageBytes = await _source.getImageBytes(_image);
-      final repaintBytes = await _source.getRepaintBytes(imageBytes);
+      final repaintBytes = await _source.getPageImageBytes(_image);
+      final statusCode = repaintBytes.statusCode;
+      if (repaintBytes.data.isEmpty && statusCodesNewFile.contains(statusCode)) throw const FormatException('Empty image data');
       final fileExtension = '.${repaintBytes.type}';
       final stream = Stream.value(repaintBytes.data);
-      final statusCode = repaintBytes.statusCode;
       final contentLength = repaintBytes.data.length;
       final headers = repaintBytes.responseHeaders.map.map((key, value) => MapEntry(key.toLowerCase(), value.firstOrNull ?? ''));
       return _DioGetResponse(fileExtension, StreamedResponse(stream, statusCode, contentLength: contentLength, headers: headers));
