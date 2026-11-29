@@ -288,7 +288,7 @@ class _MangaPageSliverBodyState extends State<_MangaPageSliverBody> with SingleT
             child: TsukuyomiIconButtonListTile(
               enabled: data.enabled,
               textColor: 0 < chapter.images && chapter.images <= chapter.progress ? theme.disabledColor : null,
-              title: Text(chapter.title, overflow: TextOverflow.ellipsis),
+              title: Text(chapter.title.trim(), overflow: TextOverflow.ellipsis),
               subtitle: _getChapterSubtitle(theme, data),
               trailing: _getChapterTrailing(theme, data),
               onTap: () => context.pushNamed(TsukuyomiRouter.chapter.name, params: {

@@ -20,7 +20,7 @@ class DownloadPage extends ConsumerWidget {
           // 漫画标题
           Expanded(
             child: Text(
-              data.manga.title,
+              data.manga.title.trim(),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -52,7 +52,7 @@ class DownloadPage extends ConsumerWidget {
         // 章节标题
         Flexible(
           flex: 1,
-          child: Text(data.chapter.title, overflow: TextOverflow.ellipsis),
+          child: Text(data.chapter.title.trim(), overflow: TextOverflow.ellipsis),
         ),
         // 错误信息 TODO 优化包含换行符的错误文本显示，如：(OS Error: 系统找不到指定的路径。\n, errno = 3)
         if (data.download.error?.isNotEmpty == true) ...[

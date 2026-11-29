@@ -26,6 +26,7 @@ void main() {
         await _pumpPage(tester, container, const DownloadPage(), 'manga-title-1');
 
         final button = _alignedAction(tester, 'manga-title-1');
+        expect(find.text('chapter-title-1'), findsOneWidget);
         expect(find.byIcon(failed ? Icons.refresh_outlined : Icons.delete_outline), findsOneWidget);
         final target = tester.getRect(button);
         await tester.tapAt(Offset(target.right - 1.0, target.center.dy));
@@ -108,6 +109,8 @@ Finder _alignedAction(WidgetTester tester, String title) {
   final icon = tester.getRect(find.byWidget(tester.widget<IconButton>(button).icon));
   final titleBounds = tester.getRect(find.byWidget(tile.title!));
   final subtitleBounds = tester.getRect(find.byWidget(tile.subtitle!));
+  expect(titleBounds.top, greaterThanOrEqualTo(bounds.top));
+  expect(subtitleBounds.bottom, lessThanOrEqualTo(bounds.bottom));
   expect(titleBounds.left - bounds.left, 16.0);
   expect(bounds.right - icon.right, 16.0);
   expect(icon.left - titleBounds.right, 16.0);
@@ -124,7 +127,13 @@ class _Downloads extends DownloadController {
 
   @override
   Future<DownloadState> build() async => DownloadState(
-    downloads: [DownloadWithExtra(download: download, chapter: chaptersFixture(1).first, manga: mangaFixture(1))],
+    downloads: [
+      DownloadWithExtra(
+        download: download,
+        chapter: chaptersFixture(1).first.copyWith(title: '\n\nchapter-title-1\t'),
+        manga: mangaFixture(1).copyWith(title: ' \nmanga-title-1\n'),
+      ),
+    ],
   );
 
   @override
@@ -161,7 +170,7 @@ class _Manga extends MangaController {
       manga: mangaFixture(1).copyWith(cover: ''),
       chapters: [
         MangaChapter(
-          chapter: chaptersFixture(1).first.copyWith(public: chapterState != _ChapterState.unavailable),
+          chapter: chaptersFixture(1).first.copyWith(title: '\n\nchapter-title-1\t', public: chapterState != _ChapterState.unavailable),
           download: pending ? download : null,
           downloaded: chapterState == _ChapterState.completed,
           enabled: chapterState != _ChapterState.unavailable,
