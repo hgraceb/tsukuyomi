@@ -21,7 +21,7 @@ extension SourceExtension on Source {
 
 extension HttpSourceExtension on HttpSource {
   /// 获取重绘后的章节图片数据
-  Future<HttpSourceImageBytes> getPageImageBytes(HttpSourceImage image) async {
+  Future<HttpSourceImageBytes> getRepaintedImageBytes(HttpSourceImage image) async {
     final bytes = await getImageBytes(image);
     if (bytes.data.isEmpty) return bytes;
     return getRepaintBytes(bytes);

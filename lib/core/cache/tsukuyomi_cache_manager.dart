@@ -40,7 +40,7 @@ class _DioFileService extends FileService {
   @override
   Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) {
     return _pool.withResource(() async {
-      final repaintBytes = await _source.getPageImageBytes(_image);
+      final repaintBytes = await _source.getRepaintedImageBytes(_image);
       final statusCode = repaintBytes.statusCode;
       if (repaintBytes.data.isEmpty && statusCodesNewFile.contains(statusCode)) throw const FormatException('Empty image data');
       final fileExtension = '.${repaintBytes.type}';
