@@ -23,6 +23,7 @@ enum UpdateOutcome {
   /// 停止或中断后尚未检查
   unchecked,
 
+  /// 本地下载进度读取失败
   progressError,
 
   /// 章节数据有变化或已安排下载
