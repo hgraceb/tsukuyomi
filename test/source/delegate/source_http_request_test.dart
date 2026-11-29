@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common/sqflite.dart'; // ignore: depend_on_referenced_packages
 import 'package:sqflite_common/src/factory.dart'; // ignore: depend_on_referenced_packages, implementation_imports
 import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
+import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/source/declaration/declaration.dart';
 import 'package:tsukuyomi/source/delegate/source_http.dart';
 import 'package:tsukuyomi_eval/src/declaration/declaration.dart';
@@ -123,6 +124,18 @@ void main() {
     expect(response.contentLength, 1);
     expect(await response.content.expand((chunk) => chunk).toList(), [3]);
     expect(server.requests, hasLength(1));
+  });
+
+  test('Repainting a corrupt page propagates the image decoding error', () async {
+    const imageMethods = '''
+  Future<HttpSourceImageBytes> getRepaintBytes(HttpSourceImageBytes bytes) async {
+    await resolveImageBytes(bytes.data);
+    return bytes;
+  }
+''';
+    final server = await serve(body: [1, 2, 3], contentType: 'image/png');
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    await expectLater(source.getRepaintedImageBytes(const HttpSourceImage(url: '/page.png')), throwsException);
   });
 
   test('Default image requests pass the page metadata to repainting', () async {
