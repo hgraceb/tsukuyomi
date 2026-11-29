@@ -12,6 +12,7 @@ import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_directory.dart';
 import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
@@ -95,27 +96,11 @@ class DownloadTask {
     if (check && !updated) throw const TsukuyomiDownloadException.databaseError('UPDATE');
   }
 
-  /// 枚举章节临时目录中的文件
-  Stream<File> _listPageFiles(Directory temp) async* {
-    var directory = temp;
-    if (Platform.isWindows) {
-      // Windows 枚举长目录需要显式使用扩展路径
-      const prefix = r'\\?\';
-      final path = normalize(temp.absolute.path);
-      if (!path.startsWith(prefix) && !path.startsWith(r'\\.\')) {
-        final extendedPath = path.startsWith(r'\\') ? path.replaceFirst(r'\\', r'\\?\UNC\') : '$prefix$path';
-        directory = Directory(extendedPath);
-      }
-    }
-    await for (final entity in directory.list(followLinks: false)) {
-      if (entity is File) yield entity;
-    }
-  }
-
   /// 检查已保存的连续页数
   Future<int?> _savedPageCount(Directory temp, List<String> names) async {
     final saved = <String>[];
-    await for (final file in _listPageFiles(temp)) {
+    await for (final file in temp.forListing.list(followLinks: false)) {
+      if (file is! File) continue;
       if (file.downloadPageName case final name?) {
         saved.add(name);
       } else if (file.path.endsWith(App.suffixTemp)) {

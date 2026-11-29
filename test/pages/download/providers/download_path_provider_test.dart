@@ -44,6 +44,22 @@ void main() {
       expect(p.basename(temp.path), '${App.prefixTemp}${firstChapter.title}');
     });
 
+    test('Scan downloaded chapters and read pages in order from long Windows paths', () async {
+      final longManga = manga.copyWith(title: 'm' * 240);
+      final service = container.read(downloadServiceProvider);
+      final chapterDir = await service.getChapterDir(source, longManga, firstChapter);
+      expect(chapterDir.parent.path.length, greaterThanOrEqualTo(260));
+      await chapterDir.create(recursive: true);
+      final second = await File(p.join(chapterDir.path, '002.jpg')).writeAsBytes([2]);
+      final first = await File(p.join(chapterDir.path, '001.jpg')).writeAsBytes([1]);
+
+      final chapters = await container.read(downloadedByMangaProvider(source, longManga).future);
+      expect(chapters, {p.basename(chapterDir.path)});
+      final images = await container.read(chapterImagesProvider(source, longManga, firstChapter).future);
+      expect(images.map((image) => image.url), [first.path, second.path]);
+      expect(await File(images.first.url).readAsBytes(), [1]);
+    }, skip: !Platform.isWindows);
+
     test('Download, rename, rescan and read a shortened chapter directory offline', () async {
       final chapter = firstChapter.copyWith(title: '話' * 81);
       final service = container.read(downloadServiceProvider);
