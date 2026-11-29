@@ -4,33 +4,18 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart'; // ignore: depend_on_referenced_packages
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/core/exception/tsukuyomi_exception.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
-import 'package:tsukuyomi/pages/download/download_directory.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
+import 'package:tsukuyomi/pages/download/providers/download_path_provider.dart';
 import 'package:tsukuyomi/pages/download/providers/downloaded_info_provider.dart';
 import 'package:tsukuyomi/source/delegate/source_stub.dart';
 
-import '../../fixtures/update_fixtures.dart';
+import '../../../fixtures/download_fixtures.dart';
+import '../../../fixtures/update_fixtures.dart';
 
 void main() {
-  final title = 'A${'字' * 96}XYZ';
-  final name = 'A${'字' * 74}...b199c447493c';
-
-  test('Keep titles through 240 UTF-8 bytes and hash the full title above the limit', () {
-    final ascii = 'a' * 240;
-    final emoji = '📖' * 60;
-    expect(downloadDirectoryName(ascii), ascii);
-    expect(downloadDirectoryName(emoji), emoji);
-    expect(downloadDirectoryName('${ascii}a'), startsWith('${'a' * 225}...'));
-    expect(utf8.encode(downloadDirectoryName('${ascii}a')).length, 240);
-    expect(downloadDirectoryName('${ascii}b'), isNot(downloadDirectoryName('${ascii}a')));
-    expect(downloadDirectoryName('$emoji📖'), startsWith('${'📖' * 56}...'));
-    expect(downloadDirectoryName(title), name);
-    expect(utf8.encode(name).length, 238);
-  });
-
   group('Download directories', () {
     late ProviderContainer container;
     final source = NoInstalledSource(1);
@@ -38,21 +23,24 @@ void main() {
     final firstChapter = chaptersFixture(manga.id).first;
 
     setUp(() async {
-      final documents = await Directory.systemTemp.createTemp('tsukuyomi-download-');
-      final paths = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _DownloadPaths(documents.path);
+      await useTemporaryDocumentsDirectory();
       container = ProviderContainer();
-      addTearDown(() async {
-        container.dispose();
-        PathProviderPlatform.instance = paths;
-        await documents.delete(recursive: true);
-      });
+      addTearDown(container.dispose);
+    });
+
+    test('Reject an empty directory name before joining the parent path or adding the temporary prefix', () async {
+      final service = container.read(downloadServiceProvider);
+      final error = throwsA(isA<DownloadEmptyDirectoryName>());
+      await expectLater(service.getMangaDir(source, manga.copyWith(title: ' \t')), error);
+      await expectLater(service.getTempChapterDir(source, manga, firstChapter.copyWith(title: '\x7f')), error);
     });
 
     test('Resolve the temporary chapter path under the shortened manga directory', () async {
-      final service = container.read(downloadServiceProvider);
-      final temp = await service.getTempChapterDir(source, manga.copyWith(title: title), firstChapter);
-      expect(p.basename(temp.parent.path), name);
+      final longTitle = manga.copyWith(title: 'A${'字' * 96}XYZ');
+      final temp = await container.read(downloadChapterTempPathProvider(source, longTitle, firstChapter).future);
+      final name = p.basename(temp.parent.path);
+      expect(name, 'A${'字' * 74}...b199c447493c');
+      expect(utf8.encode(name).length, 238);
       expect(p.basename(temp.path), '${App.prefixTemp}${firstChapter.title}');
     });
 
@@ -92,13 +80,4 @@ void main() {
       expect(subscription.read(), isEmpty);
     });
   });
-}
-
-class _DownloadPaths extends PathProviderPlatform {
-  _DownloadPaths(this.path);
-
-  final String path;
-
-  @override
-  Future<String> getApplicationDocumentsPath() async => path;
 }

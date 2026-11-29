@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tsukuyomi/constants/constants.dart';
-import 'package:tsukuyomi/pages/download/download_directory.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'downloaded_info_provider.g.dart';
@@ -31,8 +31,8 @@ class DownloadedChapters extends _$DownloadedChapters {
   }
 
   void update(String title) {
-    if (title.isEmpty) return;
-    final chapter = downloadDirectoryName(title);
+    final chapter = title.toDownloadDirectoryName;
+    if (chapter.isEmpty) return;
     final exists = Directory(join(path, chapter)).existsSync();
     if (exists && !state.contains(chapter)) {
       state = {...state, chapter};
@@ -55,7 +55,7 @@ class DownloadedImages extends _$DownloadedImages {
     // 遍历本地文件列表
     for (final entity in directory.listSync(recursive: false, followLinks: false)) {
       // 筛选章节图片文件
-      if (entity is File && downloadPageName(entity.path) != null) images.add(LocalSourceImage(url: entity.path));
+      if (entity is File && entity.downloadPageName != null) images.add(LocalSourceImage(url: entity.path));
     }
     // 按补零后的页码文件名排序
     return images..sort((a, b) => a.url.compareTo(b.url));

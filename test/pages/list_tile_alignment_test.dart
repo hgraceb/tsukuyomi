@@ -26,6 +26,7 @@ void main() {
         await _pumpPage(tester, container, const DownloadPage(), 'manga-title-1');
 
         final button = _alignedAction(tester, 'manga-title-1');
+        expect(find.text('chapter-title-1'), findsOneWidget);
         expect(find.byIcon(failed ? Icons.refresh_outlined : Icons.delete_outline), findsOneWidget);
         final target = tester.getRect(button);
         await tester.tapAt(Offset(target.right - 1.0, target.center.dy));
@@ -108,6 +109,8 @@ Finder _alignedAction(WidgetTester tester, String title) {
   final icon = tester.getRect(find.byWidget(tester.widget<IconButton>(button).icon));
   final titleBounds = tester.getRect(find.byWidget(tile.title!));
   final subtitleBounds = tester.getRect(find.byWidget(tile.subtitle!));
+  expect(titleBounds.top, greaterThanOrEqualTo(bounds.top));
+  expect(subtitleBounds.bottom, lessThanOrEqualTo(bounds.bottom));
   expect(titleBounds.left - bounds.left, 16.0);
   expect(bounds.right - icon.right, 16.0);
   expect(icon.left - titleBounds.right, 16.0);

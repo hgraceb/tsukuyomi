@@ -8,11 +8,12 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
+const _chapterTitle = 'chapter:1';
 const _chapter = DatabaseChapter(
   id: 1,
   manga: 1,
   index: 0,
-  title: 'chapter꞉1',
+  title: _chapterTitle,
   url: 'chapter-url',
   date: 'chapter-date',
   public: true,
@@ -20,7 +21,7 @@ const _chapter = DatabaseChapter(
   progress: 7,
 );
 
-const _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: ' chapter:1 ', date: 'chapter-date');
+const _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: ' \t$_chapterTitle\n', date: 'chapter-date');
 
 void main() {
   for (final rows in [
@@ -39,7 +40,7 @@ void main() {
     });
   }
 
-  test('An unchanged chapter is not rewritten after title normalization', () async {
+  test('Whitespace around a source title does not count as a chapter update', () async {
     final repository = _Chapters([_chapter]);
 
     final result = await _sync(repository).apply([_sourceChapter]);
@@ -65,10 +66,10 @@ void main() {
 
   for (final (field, source, expected) in [
     ('title', const HttpSourceChapter(url: 'chapter-url', name: 'renamed', date: 'chapter-date'), _chapter.copyWith(title: 'renamed')),
-    ('date', const HttpSourceChapter(url: 'chapter-url', name: 'chapter:1', date: 'new-date'), _chapter.copyWith(date: 'new-date')),
+    ('date', const HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'new-date'), _chapter.copyWith(date: 'new-date')),
     (
       'public',
-      const HttpSourceChapter(url: 'chapter-url', name: 'chapter:1', date: 'chapter-date', public: false),
+      const HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false),
       _chapter.copyWith(public: false),
     ),
   ]) {
@@ -101,7 +102,7 @@ void main() {
   });
 
   test('Private chapters are valid source results and participate in synchronization', () async {
-    const source = HttpSourceChapter(url: 'chapter-url', name: 'chapter:1', date: 'chapter-date', public: false);
+    const source = HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false);
     final repository = _Chapters([]);
     final sync = _sync(repository);
 

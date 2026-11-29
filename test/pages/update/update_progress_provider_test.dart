@@ -8,8 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsukuyomi/constants/constants.dart';
 import 'package:tsukuyomi/database/database.dart' show DatabaseChapter, DatabaseManga;
-import 'package:tsukuyomi/pages/download/download_directory.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
+import 'package:tsukuyomi/pages/download/extensions/download_naming.dart';
 import 'package:tsukuyomi/pages/download/providers/download_path_provider.dart';
 import 'package:tsukuyomi/pages/download/providers/downloaded_info_provider.dart';
 import 'package:tsukuyomi/pages/manga/manga_service.dart';
@@ -41,7 +41,7 @@ void main() {
     Directory('${directory.path}/chapter-title-1').createSync();
     final chapters = chaptersFixture(_manga.id);
     chapters[1] = chapters[1].copyWith(title: '話' * 81);
-    final secondDirectory = downloadDirectoryName(chapters[1].title);
+    final secondDirectory = chapters[1].title.toDownloadDirectoryName;
     final report = updateReportFixture(items: [updateReportItemFixture(1)]);
     late Completer<void> chapterDisposal;
     SharedPreferences.setMockInitialValues({Keys.updateReportLatest: jsonEncode(report.toJson())});

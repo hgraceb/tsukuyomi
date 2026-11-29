@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:tsukuyomi/database/database.dart';
-import 'package:tsukuyomi/extension/extension_string.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 part 'chapter.freezed.dart';
@@ -47,7 +46,7 @@ extension SourceChapterExtension on SourceChapter {
   ChapterTableCompanion toUpdatable(int chapterId) {
     return ChapterTableCompanion(
       id: Value(chapterId),
-      title: Value(name.toValidDirectoryName),
+      title: Value(name.trim()),
       date: Value(date),
       public: Value(public),
     );
@@ -58,7 +57,7 @@ extension SourceChapterExtension on SourceChapter {
     return ChapterTableCompanion.insert(
       manga: manga,
       index: index,
-      title: name.toValidDirectoryName,
+      title: name.trim(),
       url: url,
       date: date,
       public: public,
