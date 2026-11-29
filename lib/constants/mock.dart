@@ -106,7 +106,7 @@ Future<MockDatabase> getMockDatabase() async {
               id: manga.id,
               source: source.id,
               url: manga.url,
-              title: manga.title,
+              title: manga.title.trim(),
               cover: manga.cover,
               favorite: true,
               auto: manga.auto,

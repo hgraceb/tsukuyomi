@@ -8,7 +8,7 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
-const _chapterTitle = ' chapter:1 ';
+const _chapterTitle = 'chapter:1';
 const _chapter = DatabaseChapter(
   id: 1,
   manga: 1,
@@ -21,7 +21,7 @@ const _chapter = DatabaseChapter(
   progress: 7,
 );
 
-const _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date');
+const _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: ' \t$_chapterTitle\n', date: 'chapter-date');
 
 void main() {
   for (final rows in [
@@ -40,7 +40,7 @@ void main() {
     });
   }
 
-  test('An unchanged source title is not rewritten', () async {
+  test('Whitespace around a source title does not count as a chapter update', () async {
     final repository = _Chapters([_chapter]);
 
     final result = await _sync(repository).apply([_sourceChapter]);

@@ -127,13 +127,7 @@ class _Downloads extends DownloadController {
 
   @override
   Future<DownloadState> build() async => DownloadState(
-    downloads: [
-      DownloadWithExtra(
-        download: download,
-        chapter: chaptersFixture(1).first.copyWith(title: '\n\nchapter-title-1\t'),
-        manga: mangaFixture(1).copyWith(title: ' \nmanga-title-1\n'),
-      ),
-    ],
+    downloads: [DownloadWithExtra(download: download, chapter: chaptersFixture(1).first, manga: mangaFixture(1))],
   );
 
   @override
@@ -170,7 +164,7 @@ class _Manga extends MangaController {
       manga: mangaFixture(1).copyWith(cover: ''),
       chapters: [
         MangaChapter(
-          chapter: chaptersFixture(1).first.copyWith(title: '\n\nchapter-title-1\t', public: chapterState != _ChapterState.unavailable),
+          chapter: chaptersFixture(1).first.copyWith(public: chapterState != _ChapterState.unavailable),
           download: pending ? download : null,
           downloaded: chapterState == _ChapterState.completed,
           enabled: chapterState != _ChapterState.unavailable,

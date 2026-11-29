@@ -47,7 +47,7 @@ extension SourceMangaExtension on SourceManga {
     final manga = this;
     final details = manga is SourceMangaDetails ? manga : null;
     return MangaTableCompanion(
-      title: Value(name),
+      title: Value(name.trim()),
       cover: Value(cover),
       status: Value.absentIfNull(details?.status),
       description: Value.absentIfNull(details?.description),

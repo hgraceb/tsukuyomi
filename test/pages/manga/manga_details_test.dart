@@ -31,18 +31,18 @@ void main() {
     if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
   });
 
-  test('Index reimport preserves source titles and finds a chapter downloaded after refresh', () async {
+  test('Index reimport trims title edges and finds a chapter downloaded after refresh', () async {
     const title = 'First\r\n/ Second?';
     const chapterTitle = 'Part:\t1 | 2';
     final index = _json();
-    _mangaJson(index)['title'] = title;
+    _mangaJson(index)['title'] = '\n$title \t';
     _mockIndex(index);
 
     final documents = await useTemporaryDocumentsDirectory();
     final file = File(p.join(documents.path, 'library.sqlite'));
     final source = UpdateSourceFixture(
       id: MockSource.fromJson(index.single).id,
-      chapters: [const HttpSourceChapter(url: 'chapter-url', name: chapterTitle, public: false)],
+      chapters: [const HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
     );
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
     final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
@@ -99,11 +99,11 @@ void main() {
         final local = chaptersFixture(original.id, total: 1).single.copyWith(images: 12, progress: 7);
         await database.into(database.chapterTable).insert(local);
         await database.into(database.downloadTable).insert(local.toDownloadable(1));
-        final chapter = HttpSourceChapter(url: local.url, name: 'Updated chapter', date: 'new-date', public: false);
+        final chapter = HttpSourceChapter(url: local.url, name: ' Updated chapter\t', date: 'new-date', public: false);
         final source = UpdateSourceFixture(
           details: HttpSourceMangaDetails(
             url: 'canonical-url',
-            name: 'Updated title',
+            name: '\nUpdated title\t',
             cover: 'updated-cover',
             status: SourceMangaStatus.completed,
             description: 'Updated synopsis',
@@ -297,7 +297,7 @@ void main() {
 
   test('Reopening a favorite search result after a detail URL change keeps its ID and chapters', () async {
     final container = await _seed();
-    const entry = HttpSourceManga(url: 'search-url', name: 'Title', cover: 'cover');
+    const entry = HttpSourceManga(url: 'search-url', name: '\n Title \t', cover: 'cover');
     final source = UpdateSourceFixture(
       details: const HttpSourceMangaDetails(
         url: 'detail-url',
@@ -313,6 +313,7 @@ void main() {
     await service.updateFavorite(id, true);
     final first = await updates.updateManga(source, await repository.queryManga(id));
     expect(first.outcome, UpdateOutcome.updated);
+    expect(first.mangaTitle, 'Title');
     final chapters = await repository.watchChapters(id).first;
     expect(chapters.single.url, 'chapter-url');
 
