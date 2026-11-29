@@ -11,7 +11,6 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
-import 'package:tsukuyomi/pages/download/download_page_name.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
@@ -118,7 +117,7 @@ class DownloadTask {
   Future<int?> _savedPageCount(Directory temp, List<String> names) async {
     final saved = <String>[];
     await for (final file in _listPageFiles(temp)) {
-      if (downloadPageName(file.path) case final name?) {
+      if (file.downloadPageName case final name?) {
         saved.add(name);
       } else if (file.path.endsWith(App.suffixTemp)) {
         await file.delete();
