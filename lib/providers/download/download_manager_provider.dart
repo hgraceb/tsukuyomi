@@ -99,8 +99,7 @@ class DownloadTask {
   /// 检查已保存的连续页数
   Future<int?> _savedPageCount(Directory temp, List<String> names) async {
     final saved = <String>[];
-    await for (final file in temp.forListing.list(followLinks: false)) {
-      if (file is! File) continue;
+    await for (final file in temp.listEntries<File>()) {
       if (file.downloadPageName case final name?) {
         saved.add(name);
       } else if (file.path.endsWith(App.suffixTemp)) {
