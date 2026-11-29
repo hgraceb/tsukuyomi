@@ -319,9 +319,10 @@ void main() {
       expect(await database.select(database.downloadTable).get(), isEmpty);
     });
 
-    test('An empty image response stops at the failed page before writing it', () async {
+    test('An empty image response stops at the failed page before repainting it', () async {
       source.pages = 3;
       source.imageBytes = [];
+      source.onRepaint = (_) => throw StateError('Unexpected repaint of an empty response');
       await resume(progress: 1, total: 3, files: ['1.webp']);
 
       expect(source.requests, [2]);
@@ -332,10 +333,22 @@ void main() {
       expect(download.error, TsukuyomiDownloadException.emptyImageData(chapter.title, '2').toString());
 
       source.imageBytes = null;
+      source.onRepaint = null;
       await startTask(download);
       expect(source.requests, [2, 2, 3]);
       expect(await File(p.join(directory.path, '2.jpg')).readAsBytes(), [2]);
       expect(await database.select(database.downloadTable).get(), isEmpty);
+    });
+
+    test('An empty repaint result stops at the failed page before writing it', () async {
+      source.onRepaint = (bytes) => bytes.copyWith(data: []);
+      await resume(progress: 1, total: 2, files: ['1.webp']);
+
+      expect(source.requests, [2]);
+      expect(temp.listSync().map((file) => p.basename(file.path)), ['1.webp']);
+      final download = await database.select(database.downloadTable).getSingle();
+      expect(download.progress, 1);
+      expect(download.error, TsukuyomiDownloadException.emptyImageData(chapter.title, '2').toString());
     });
 
     for (final (reason, files) in [
@@ -585,6 +598,7 @@ class _HttpSource extends Fake implements DioHttpSource {
   final requests = <int>[];
   Future<void> Function()? onChapterImages;
   void Function(int)? onRequest;
+  HttpSourceImageBytes Function(HttpSourceImageBytes)? onRepaint;
 
   @override
   int get id => 1;
@@ -604,7 +618,7 @@ class _HttpSource extends Fake implements DioHttpSource {
   }
 
   @override
-  Future<HttpSourceImageBytes> getRepaintBytes(HttpSourceImageBytes bytes) async => bytes;
+  Future<HttpSourceImageBytes> getRepaintBytes(HttpSourceImageBytes bytes) async => onRepaint?.call(bytes) ?? bytes;
 }
 
 class _MangaPath extends DownloadMangaPath {
