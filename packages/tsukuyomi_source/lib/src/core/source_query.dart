@@ -5,7 +5,8 @@ sealed class SourceQuery {
   SourceQuery({
     this.page = 1,
     required this.keyword,
-  }) : assert(page > 0);
+  }) : assert(page > 0),
+       assert(keyword.trim().isNotEmpty);
 
   /// 当前页
   final int page;
