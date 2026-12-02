@@ -162,21 +162,14 @@ class _SearchPageResult extends StatelessWidget {
                       child: Builder(builder: (context) {
                         if (index < mangas.length) {
                           final manga = mangas[index];
-                          return GestureDetector(
+                          return MangaCover(
+                            title: manga.name,
                             onTap: () => controller.pushMangaPage(context, source, manga),
-                            child: Card(
-                              borderOnForeground: false,
-                              clipBehavior: Clip.antiAliasWithSaveLayer,
-                              margin: EdgeInsets.zero,
-                              child: MangaCover(
-                                title: manga.name,
-                                image: CachedNetworkImage(
-                                  fit: BoxFit.cover,
-                                  httpHeaders: state.headers,
-                                  imageUrl: manga.cover,
-                                  errorWidget: (_, _, _) => const ErrorImageWidget(),
-                                ),
-                              ),
+                            image: CachedNetworkImage(
+                              fit: BoxFit.cover,
+                              httpHeaders: state.headers,
+                              imageUrl: manga.cover,
+                              errorWidget: (_, _, _) => const ErrorImageWidget(),
                             ),
                           );
                         }
