@@ -13,6 +13,7 @@ export 'icon/download_circle_icon.dart';
 export 'icon/icon.dart';
 export 'icon/progress_circle_icon.dart';
 export 'icon/waiting_download_icon.dart';
+export 'image/manga_cover.dart';
 export 'indicator/circular_progress_indicator_painter.dart';
 export 'scroll/scroll_physics.dart';
 export 'sliver/sliver_keyed_subtree.dart';
