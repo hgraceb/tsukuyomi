@@ -30,7 +30,7 @@ class MangaCover extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             image,
-            // 渐变略微超出封面，再由卡片裁剪，避免底边露出亮线
+            // 处理像素对齐，让渐变略微超出封面再由卡片裁剪
             const Positioned.fill(
               left: -1.0,
               right: -1.0,
