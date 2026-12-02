@@ -238,7 +238,11 @@ class HttpSourceQuery extends SourceQuery {
   HttpSourceQuery({
     super.page,
     required super.keyword,
+    this.url,
   });
+
+  // ${$.debug('url', ($, $$) => $.url)}
+  final String? url;
 
   // ${$.debug('nextPage', ($, $$) => $.nextPage)}
   external HttpSourceQuery get nextPage;
