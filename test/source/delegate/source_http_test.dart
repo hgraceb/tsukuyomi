@@ -160,8 +160,8 @@ dynamic main() {
     await expectLater(second.delegate.invoke('store', ['second']), completion('second'));
     expect(first.storage, {'value': 'first'});
     expect(second.storage, {'value': 'second'});
-    await first.getMangaDetails(const HttpSourceManga(url: 'first', name: 'first', cover: ''));
-    await second.getMangaDetails(const HttpSourceManga(url: 'second', name: 'second', cover: ''));
+    await first.getMangaDetails(HttpSourceManga(url: 'first', name: 'first', cover: ''));
+    await second.getMangaDetails(HttpSourceManga(url: 'second', name: 'second', cover: ''));
     expect(jsonDecode(preferences.getString(Keys.sourceStorage(first.id))!), {'value': 'first'});
     expect(jsonDecode(preferences.getString(Keys.sourceStorage(second.id))!), {'value': 'second'});
     expect(preferences.getString(releaseKey), '{"release":"keep"}');

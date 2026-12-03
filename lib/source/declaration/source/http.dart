@@ -89,7 +89,7 @@ abstract class HttpSource extends Source {
 DartClass get _$HttpSourceManga => DartClass<HttpSourceManga>(($) => '''
 class HttpSourceManga extends SourceManga {
   // ${$.empty('HttpSourceManga.new', () => HttpSourceManga.new)}
-  const HttpSourceManga({
+  HttpSourceManga({
     required super.url,
     required super.name,
     required super.cover,
@@ -100,7 +100,7 @@ class HttpSourceManga extends SourceManga {
 DartClass get _$HttpSourceMangaDetails => DartClass<HttpSourceMangaDetails>(($) => '''
 class HttpSourceMangaDetails extends SourceMangaDetails {
   // ${$.empty('HttpSourceMangaDetails.new', () => HttpSourceMangaDetails.new)}
-  const HttpSourceMangaDetails({
+  HttpSourceMangaDetails({
     required super.url,
     required super.name,
     required super.cover,
@@ -146,7 +146,7 @@ class HttpSourceBytes extends SourceBytes {
 DartClass get _$HttpSourceChapter => DartClass<HttpSourceChapter>(($) => '''
 class HttpSourceChapter extends SourceChapter {
   // ${$.empty('HttpSourceChapter.new', () => HttpSourceChapter.new)}
-  const HttpSourceChapter({
+  HttpSourceChapter({
     required super.url,
     required super.name,
     super.date,

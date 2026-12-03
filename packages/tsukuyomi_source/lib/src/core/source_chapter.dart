@@ -2,12 +2,13 @@ part 'package:tsukuyomi_source/src/http/source_http_chapter.dart';
 
 /// 漫画源章节数据
 sealed class SourceChapter {
-  const SourceChapter({
+  SourceChapter({
     required this.url,
-    required this.name,
+    required String name,
     this.date = '',
     this.public = true,
-  });
+  }) : assert(name.trim().isNotEmpty),
+       name = name.trim();
 
   /// 章节地址
   final String url;

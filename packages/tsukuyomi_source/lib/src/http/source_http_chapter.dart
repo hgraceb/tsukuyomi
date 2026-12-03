@@ -2,7 +2,7 @@ part of 'package:tsukuyomi_source/src/core/source_chapter.dart';
 
 /// 网络漫画源章节数据
 class HttpSourceChapter extends SourceChapter {
-  const HttpSourceChapter({
+  HttpSourceChapter({
     required super.url,
     required super.name,
     super.date,

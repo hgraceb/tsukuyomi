@@ -13,7 +13,7 @@ class TsukuyomiSource extends HttpSource {
     const prefix = 'Example Manga';
     return HttpSourceMangaEntries(
       nextQuery: query.page < 3 ? query.nextPage : null,
-      mangas: const [
+      mangas: [
         HttpSourceManga(
           name: '$prefix Sea',
           url: '16,74,176,213,218,266,381,385,404,461,477,481,516,603,609,626,640,657,715,716',

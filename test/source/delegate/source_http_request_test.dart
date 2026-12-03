@@ -239,7 +239,7 @@ void main() {
   }
 }
 
-const manga = HttpSourceManga(url: '/manga', name: 'Manga', cover: '');
+final manga = HttpSourceManga(url: '/manga', name: 'Manga', cover: '');
 
 Future<void> useTemporaryCache() async {
   final directory = await Directory.systemTemp.createTemp('tsukuyomi-cache-');

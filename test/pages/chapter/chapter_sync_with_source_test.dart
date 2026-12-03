@@ -8,7 +8,7 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
-const _chapterTitle = 'chapter:1';
+const _chapterTitle = 'chapter:  1';
 const _chapter = DatabaseChapter(
   id: 1,
   manga: 1,
@@ -21,7 +21,7 @@ const _chapter = DatabaseChapter(
   progress: 7,
 );
 
-const _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: ' \t$_chapterTitle\n', date: 'chapter-date');
+final _sourceChapter = HttpSourceChapter(url: 'chapter-url', name: ' \t$_chapterTitle\n', date: 'chapter-date');
 
 void main() {
   for (final rows in [
@@ -42,6 +42,7 @@ void main() {
 
   test('Whitespace around a source title does not count as a chapter update', () async {
     final repository = _Chapters([_chapter]);
+    expect(_sourceChapter.name, _chapterTitle);
 
     final result = await _sync(repository).apply([_sourceChapter]);
 
@@ -65,11 +66,11 @@ void main() {
   });
 
   for (final (field, source, expected) in [
-    ('title', const HttpSourceChapter(url: 'chapter-url', name: 'renamed', date: 'chapter-date'), _chapter.copyWith(title: 'renamed')),
-    ('date', const HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'new-date'), _chapter.copyWith(date: 'new-date')),
+    ('title', HttpSourceChapter(url: 'chapter-url', name: 'renamed', date: 'chapter-date'), _chapter.copyWith(title: 'renamed')),
+    ('date', HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'new-date'), _chapter.copyWith(date: 'new-date')),
     (
       'public',
-      const HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false),
+      HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false),
       _chapter.copyWith(public: false),
     ),
   ]) {
@@ -91,7 +92,7 @@ void main() {
 
   test('A nonempty response still removes missing chapters and inserts new ones', () async {
     final repository = _Chapters([_chapter, _chapter.copyWith(id: 2, url: 'removed')]);
-    const added = HttpSourceChapter(url: 'new-url', name: 'new', date: 'new-date');
+    final added = HttpSourceChapter(url: 'new-url', name: 'new', date: 'new-date');
 
     final result = await _sync(repository).apply([_sourceChapter, added]);
 
@@ -102,7 +103,7 @@ void main() {
   });
 
   test('Private chapters are valid source results and participate in synchronization', () async {
-    const source = HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false);
+    final source = HttpSourceChapter(url: 'chapter-url', name: _chapterTitle, date: 'chapter-date', public: false);
     final repository = _Chapters([]);
     final sync = _sync(repository);
 

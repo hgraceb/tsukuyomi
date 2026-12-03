@@ -36,8 +36,6 @@ const _manga = DatabaseManga(
   lastCheckAt: null,
 );
 
-const _chapter = HttpSourceChapter(url: 'chapter-url', name: 'chapter-title', date: 'chapter-date');
-
 const _unchanged = ChapterSyncResult(updateCount: 0, insertCount: 0, deleteCount: 0, sourceCount: 1);
 
 const _changed = ChapterSyncResult(updateCount: 1, insertCount: 0, deleteCount: 0, sourceCount: 1);
@@ -64,7 +62,7 @@ void main() {
 
       final autoDownload = manga.favorite && manga.auto;
       expect(source.calls, 1);
-      expect(sync.chapters, [_chapter]);
+      expect(sync.chapters, source.chapters);
       expect(downloads.calls, autoDownload ? 1 : 0);
       expect(manager.wakes, autoDownload ? 1 : 0);
       expect(downloads._refreshed, [manga.id]);
@@ -189,7 +187,7 @@ void main() {
 
       await container.read(updateServiceProvider).updateMangaAndSaveReport(source, manga);
 
-      expect(sync.chapters, [_chapter]);
+      expect(sync.chapters, source.chapters);
       expect(downloads.calls, manga.favorite && manga.auto ? 1 : 0);
       expect(container.read(updateReportStoreProvider), previous);
       expect(preferences.getString(Keys.updateReportLatest), persisted);
@@ -496,7 +494,7 @@ void main() {
       pending.complete();
       final item = await update;
       if (error == null) {
-        expect(sync.chapters, [_chapter]);
+        expect(sync.chapters, source.chapters);
         expect(downloads.calls, 1);
         expect(item.outcome, UpdateOutcome.noUpdate);
       } else {
@@ -536,7 +534,7 @@ void main() {
     expect(container.read(updateReportStoreProvider)!.failureCount, 1);
     expect(container.read(updateReportStoreProvider)!.warningCount, 0);
 
-    chapters.add(_chapter);
+    chapters.add(HttpSourceChapter(url: 'chapter-url', name: 'chapter-title', date: 'chapter-date'));
     final retried = await container.read(updateServiceProvider).updateMangaAndSaveReport(source, _manga);
     expect(retried.outcome, UpdateOutcome.noUpdate);
     expect(retried.sourceCount, 1);
@@ -561,7 +559,7 @@ void main() {
 
     final item = await container.read(updateServiceProvider).updateMangaAndSaveReport(source, _manga);
     expect(source.calls, 1);
-    expect(sync.chapters, [_chapter]);
+    expect(sync.chapters, source.chapters);
     expect(downloads.calls, 1);
     expect((container.read(mangaRepositoryProvider) as _Mangas).checkedAt.keys, [_manga.id]);
     expect(item.outcome, UpdateOutcome.updated);
@@ -602,7 +600,7 @@ void main() {
 
       final item = await container.read(updateServiceProvider).updateManga(source, manga);
       expect(source.calls, 1);
-      expect(sync.chapters, [_chapter]);
+      expect(sync.chapters, source.chapters);
       expect(downloads.calls, 0);
       expect(item.outcome, outcome);
       expect(item.insertCount, result.insertCount);

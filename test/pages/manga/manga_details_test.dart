@@ -42,7 +42,7 @@ void main() {
     final file = File(p.join(documents.path, 'library.sqlite'));
     final source = UpdateSourceFixture(
       id: MockSource.fromJson(index.single).id,
-      chapters: [const HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
+      chapters: [HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
     );
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
     final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
@@ -267,7 +267,7 @@ void main() {
     final original = await _read(container);
     _expectEmptyDetails(original);
     final service = container.read(mangaServiceProvider);
-    const sourceManga = HttpSourceManga(url: 'new-url', name: 'New title', cover: 'new-cover');
+    final sourceManga = HttpSourceManga(url: 'new-url', name: 'New title', cover: 'new-cover');
     final id = await service.insertSourceManga(original.source, sourceManga);
     final inserted = await container.read(mangaRepositoryProvider).queryManga(id);
     _expectEmptyDetails(inserted);
@@ -283,7 +283,7 @@ void main() {
     final service = container.read(mangaServiceProvider);
     final database = container.read(databaseProvider);
     final source = (await _read(container)).source;
-    const manga = HttpSourceManga(url: 'new-url', name: 'New title', cover: 'new-cover');
+    final manga = HttpSourceManga(url: 'new-url', name: 'New title', cover: 'new-cover');
 
     final ids = await Future.wait([service.insertSourceManga(source, manga), service.insertSourceManga(source, manga)]);
     expect(ids.last, ids.first);
@@ -297,11 +297,12 @@ void main() {
 
   test('Reopening a favorite search result after a detail URL change keeps its ID and chapters', () async {
     final container = await _seed();
-    const entry = HttpSourceManga(url: 'search-url', name: '\n Title \t', cover: 'cover');
+    const title = '星海  纪事？';
+    final entry = HttpSourceManga(url: 'search-url', name: '\n $title \t', cover: 'cover');
     final source = UpdateSourceFixture(
-      details: const HttpSourceMangaDetails(
+      details: HttpSourceMangaDetails(
         url: 'detail-url',
-        name: 'Title',
+        name: '\t$title\n',
         cover: 'cover',
         chapters: [HttpSourceChapter(url: 'chapter-url', name: 'Chapter')],
       ),
@@ -310,16 +311,18 @@ void main() {
     final repository = container.read(mangaRepositoryProvider);
     final updates = container.read(updateServiceProvider);
     final id = await service.insertSourceManga(source.id, entry);
+    expect((await repository.queryManga(id)).title, title);
     await service.updateFavorite(id, true);
     final first = await updates.updateManga(source, await repository.queryManga(id));
     expect(first.outcome, UpdateOutcome.updated);
-    expect(first.mangaTitle, 'Title');
+    expect(first.mangaTitle, title);
     final chapters = await repository.watchChapters(id).first;
     expect(chapters.single.url, 'chapter-url');
 
     final reopenedId = await service.insertSourceManga(source.id, entry);
     expect(reopenedId, id);
     final reopened = await repository.queryManga(reopenedId);
+    expect(reopened.title, title);
     expect(reopened.favorite, isTrue);
     expect(reopened.toHttpSourceManga().url, entry.url);
     final second = await updates.updateManga(source, reopened);
@@ -398,7 +401,7 @@ void main() {
     await expectLater(repository.updateManga(update), throwsFormatException);
     expect(await _read(container), original);
 
-    const entry = HttpSourceMangaDetails(url: 'new-url', name: 'New title', cover: 'cover', languages: ['zh_hans'], chapters: []);
+    final entry = HttpSourceMangaDetails(url: 'new-url', name: 'New title', cover: 'cover', languages: ['zh_hans'], chapters: []);
     final service = container.read(mangaServiceProvider);
     await expectLater(service.insertSourceManga(original.source, entry), throwsFormatException);
     final database = container.read(databaseProvider);

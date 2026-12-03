@@ -411,10 +411,10 @@ final id = await container
     .read(mangaServiceProvider)
     .insertSourceManga(
       source,
-      const HttpSourceManga(url: 'url', name: 'title', cover: 'cover'),
+      HttpSourceManga(url: 'url', name: 'title', cover: 'cover'),
     );
 
 // Good
 final service = container.read(mangaServiceProvider);
-final id = await service.insertSourceManga(source, const HttpSourceManga(url: 'url', name: 'title', cover: 'cover'));
+final id = await service.insertSourceManga(source, HttpSourceManga(url: 'url', name: 'title', cover: 'cover'));
 ```

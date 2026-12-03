@@ -3,7 +3,7 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 DartClass get _$SourceMangaDetails => DartClass<SourceMangaDetails>(($) => '''
 sealed class SourceMangaDetails extends SourceManga {
-  const SourceMangaDetails({
+  SourceMangaDetails({
     required super.url,
     required super.name,
     required super.cover,

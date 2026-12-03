@@ -10,7 +10,7 @@ part 'source_manga_details.g.dart';
 
 /// 漫画源漫画详情
 sealed class SourceMangaDetails extends SourceManga {
-  const SourceMangaDetails({
+  SourceMangaDetails({
     required super.url,
     required super.name,
     required super.cover,
