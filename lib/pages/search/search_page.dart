@@ -164,6 +164,7 @@ class _SearchPageResult extends StatelessWidget {
                           final manga = mangas[index];
                           return MangaCover(
                             title: manga.name,
+                            margin: EdgeInsets.zero,
                             onTap: () => controller.pushMangaPage(context, source, manga),
                             image: CachedNetworkImage(
                               fit: BoxFit.cover,

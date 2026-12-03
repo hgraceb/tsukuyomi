@@ -51,10 +51,10 @@ void main() {
     expect(tester.widgetList<Tab>(find.byType(Tab)).map((tab) => tab.text), ['A', 'B', 'C', '4']);
     await tester.tap(find.text('B'));
     await tester.pumpAndSettle();
-    expect(find.byType(Card).hitTestable(), findsOneWidget);
+    expect(find.text('manga-title-22').hitTestable(), findsOneWidget);
     await tester.tap(find.text('C'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(Card).hitTestable());
+    await tester.tap(find.text('manga-title-33'));
     await tester.pumpAndSettle();
     expect(find.text('detail-33'), findsOneWidget);
   });

@@ -123,21 +123,19 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: widget.mangas.length,
-                (context, index) => GestureDetector(
-                  onTap: () => context.pushNamed(TsukuyomiRouter.manga.name, params: {
-                    'mangaId': '${widget.mangas[index].id}',
-                  }),
-                  child: Card(
-                    borderOnForeground: false,
-                    clipBehavior: Clip.antiAlias,
+                (context, index) {
+                  final manga = widget.mangas[index];
+                  return MangaCover(
+                    title: manga.title,
+                    onTap: () => context.pushNamed(TsukuyomiRouter.manga.name, params: {'mangaId': '${manga.id}'}),
                     // TODO 添加请求头和加载动画
-                    child: CachedNetworkImage(
+                    image: CachedNetworkImage(
                       fit: BoxFit.cover,
-                      imageUrl: widget.mangas[index].cover,
+                      imageUrl: manga.cover,
                       errorWidget: (_, _, _) => const ErrorImageWidget(),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           ),

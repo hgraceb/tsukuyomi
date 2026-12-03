@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 /// 带书名的漫画封面
 class MangaCover extends StatelessWidget {
-  const MangaCover({super.key, required this.image, required this.title, required this.onTap});
+  const MangaCover({super.key, required this.image, required this.title, required this.onTap, this.margin});
 
   final Widget image;
 
   final String title;
 
   final VoidCallback onTap;
+
+  final EdgeInsetsGeometry? margin;
 
   static const _gradient = LinearGradient(
     begin: Alignment(0.0, 1.0 / 3.0),
@@ -24,7 +26,7 @@ class MangaCover extends StatelessWidget {
       child: Card(
         borderOnForeground: false,
         clipBehavior: Clip.antiAliasWithSaveLayer,
-        margin: EdgeInsets.zero,
+        margin: margin,
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
