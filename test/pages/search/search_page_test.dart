@@ -11,9 +11,9 @@ import 'package:tsukuyomi/source/source.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 void main() {
-  testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
-    const installed = DatabaseSource(id: 1, name: 'Example', source: '');
-    final source = _SearchSource(installed.id);
+  const installed = DatabaseSource(id: 1, name: 'Example', source: '');
+
+  Future<void> search(WidgetTester tester, _SearchSource source) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -34,6 +34,19 @@ void main() {
     await tester.enterText(find.byType(TextField), 'example');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('Search covers show source titles without surrounding whitespace', (tester) async {
+    const title = '星海  纪事？';
+    final manga = HttpSourceManga(url: '/manga', name: '\n $title \t', cover: 'https://example.test/cover');
+    await search(tester, _SearchSource(installed.id, mangas: [manga]));
+    expect(find.text(title), findsOneWidget);
+    expect(manga.name, title);
+  });
+
+  testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
+    final source = _SearchSource(installed.id);
+    await search(tester, source);
 
     final empty = find.widgetWithIcon(IconButton, Icons.search_off_outlined);
     const noResults = TsukuyomiSourceException.mangasNotFound('search');
@@ -55,13 +68,15 @@ void main() {
 }
 
 class _SearchSource extends NoInstalledSource {
-  _SearchSource(super.id);
+  _SearchSource(super.id, {this.mangas = const []});
+
+  final List<HttpSourceManga> mangas;
 
   Object? error;
 
   @override
   Future<HttpSourceMangaEntries> getMangaEntries(SourceQuery query) async {
     if (error case final error?) throw error;
-    return HttpSourceMangaEntries(mangas: []);
+    return HttpSourceMangaEntries(mangas: mangas);
   }
 }

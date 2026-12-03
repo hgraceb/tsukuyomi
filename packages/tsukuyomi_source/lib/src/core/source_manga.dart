@@ -2,11 +2,12 @@ part of 'source_manga_details.dart';
 
 /// 漫画源漫画数据
 sealed class SourceManga {
-  const SourceManga({
+  SourceManga({
     required this.url,
-    required this.name,
+    required String name,
     required this.cover,
-  });
+  }) : name = name.trim(),
+       assert(name.isNotEmpty);
 
   /// 漫画地址
   final String url;

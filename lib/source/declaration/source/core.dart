@@ -28,7 +28,7 @@ sealed class Source {
 
 DartClass get _$SourceManga => DartClass<SourceManga>(($) => '''
 sealed class SourceManga {
-  const SourceManga({
+  SourceManga({
     required this.url,
     required this.name,
     required this.cover,
