@@ -30,7 +30,7 @@ final _other = _chapter.copyWith(id: 2, index: 1, url: 'other-url');
 final _manga = mangaFixture(1);
 final _source = UpdateSourceFixture(
   chapters: [
-    const HttpSourceChapter(url: 'chapter-url', name: 'new-title', date: 'new-date', public: false),
+    HttpSourceChapter(url: 'chapter-url', name: 'new-title', date: 'new-date', public: false),
     _other.toHttpSourceChapter(),
   ],
 );

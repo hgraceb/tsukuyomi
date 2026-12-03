@@ -62,7 +62,7 @@ sealed class SourceBytes {
 
 DartClass get _$SourceChapter => DartClass<SourceChapter>(($) => '''
 sealed class SourceChapter {
-  const SourceChapter({
+  SourceChapter({
     required this.url,
     required this.name,
     this.date = '',

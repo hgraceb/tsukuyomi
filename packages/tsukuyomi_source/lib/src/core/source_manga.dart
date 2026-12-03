@@ -6,8 +6,8 @@ sealed class SourceManga {
     required this.url,
     required String name,
     required this.cover,
-  }) : name = name.trim(),
-       assert(name.isNotEmpty);
+  }) : assert(name.trim().isNotEmpty),
+       name = name.trim();
 
   /// 漫画地址
   final String url;

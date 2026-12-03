@@ -42,7 +42,7 @@ void main() {
     final file = File(p.join(documents.path, 'library.sqlite'));
     final source = UpdateSourceFixture(
       id: MockSource.fromJson(index.single).id,
-      chapters: [const HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
+      chapters: [HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
     );
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
     final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);

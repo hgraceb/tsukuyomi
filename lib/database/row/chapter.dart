@@ -46,7 +46,7 @@ extension SourceChapterExtension on SourceChapter {
   ChapterTableCompanion toUpdatable(int chapterId) {
     return ChapterTableCompanion(
       id: Value(chapterId),
-      title: Value(name.trim()),
+      title: Value(name),
       date: Value(date),
       public: Value(public),
     );
@@ -57,7 +57,7 @@ extension SourceChapterExtension on SourceChapter {
     return ChapterTableCompanion.insert(
       manga: manga,
       index: index,
-      title: name.trim(),
+      title: name,
       url: url,
       date: date,
       public: public,

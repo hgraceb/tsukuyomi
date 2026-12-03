@@ -77,11 +77,12 @@ class UpdateSourcesFixture implements SourceRepository {
 class UpdateSourceFixture extends NoInstalledSource {
   UpdateSourceFixture({
     int id = 1,
-    this.chapters = const [HttpSourceChapter(url: 'chapter-url', name: 'chapter-title', date: 'chapter-date')],
+    List<HttpSourceChapter>? chapters,
     this.error,
     this.pending,
     this.details,
-  }) : super(id);
+  }) : chapters = chapters ?? [HttpSourceChapter(url: 'chapter-url', name: 'chapter-title', date: 'chapter-date')],
+       super(id);
 
   final List<HttpSourceChapter> chapters;
   final Object? error;

@@ -36,9 +36,9 @@ void main() {
   test('Repeated URLs retain the first source entry and remain stable across synchronizations', () async {
     final container = await _container();
     final database = container.read(databaseProvider);
-    const first = HttpSourceChapter(url: 'chapter-url', name: 'first-title', date: 'first-date');
-    const duplicate = HttpSourceChapter(url: 'chapter-url', name: 'second-title', date: 'second-date', public: false);
-    const sameTitle = HttpSourceChapter(url: 'other-url', name: 'first-title', date: 'first-date');
+    final first = HttpSourceChapter(url: 'chapter-url', name: 'first-title', date: 'first-date');
+    final duplicate = HttpSourceChapter(url: 'chapter-url', name: 'second-title', date: 'second-date', public: false);
+    final sameTitle = HttpSourceChapter(url: 'other-url', name: 'first-title', date: 'first-date');
     final source = UpdateSourceFixture(chapters: [first, duplicate, sameTitle]);
     final sync = container.read(chapterSyncWithSourceProvider(source, _manga));
 
@@ -65,9 +65,9 @@ void main() {
     addTearDown(chapters.cancel);
     expect(await chapters.moveNext(), isTrue);
     expect(chapters.current, isEmpty);
-    const first = HttpSourceChapter(url: 'chapter/1', name: 'chapter-1');
-    const second = HttpSourceChapter(url: 'chapter/2', name: 'chapter-2');
-    const tenth = HttpSourceChapter(url: 'chapter/10', name: 'chapter-10');
+    final first = HttpSourceChapter(url: 'chapter/1', name: 'chapter-1');
+    final second = HttpSourceChapter(url: 'chapter/2', name: 'chapter-2');
+    final tenth = HttpSourceChapter(url: 'chapter/10', name: 'chapter-10');
     final source = UpdateSourceFixture(chapters: [first, second, tenth]);
     final sync = container.read(chapterSyncWithSourceProvider(source, _manga));
 
@@ -76,8 +76,8 @@ void main() {
     expect(await chapters.moveNext(), isTrue);
     expect(chapters.current.map((chapter) => chapter.url), [first.url, second.url, tenth.url]);
 
-    const added = HttpSourceChapter(url: 'chapter/0', name: 'new-chapter');
-    const renamed = HttpSourceChapter(url: 'chapter/2', name: 'renamed-chapter', public: false);
+    final added = HttpSourceChapter(url: 'chapter/0', name: 'new-chapter');
+    final renamed = HttpSourceChapter(url: 'chapter/2', name: 'renamed-chapter', public: false);
     await sync.apply([added, first, renamed, tenth]);
 
     expect(await chapters.moveNext(), isTrue);
@@ -153,7 +153,7 @@ void main() {
     await database.into(database.chapterTable).insert(_chapter);
     await database.into(database.downloadTable).insert(_chapter.toDownloadable(1));
     final queued = await database.select(database.downloadTable).getSingle();
-    const renamed = HttpSourceChapter(url: 'chapter-url', name: 'new-title', date: 'new-date');
+    final renamed = HttpSourceChapter(url: 'chapter-url', name: 'new-title', date: 'new-date');
     final source = UpdateSourceFixture(chapters: [renamed, renamed]);
 
     final result = await container.read(chapterSyncWithSourceProvider(source, _manga)).sync();
@@ -171,8 +171,8 @@ void main() {
     await database.into(database.mangaTable).insert(mangaFixture(2));
     await database.into(database.chapterTable).insert(_chapter);
     await database.into(database.chapterTable).insert(otherMangaChapter);
-    const added = HttpSourceChapter(url: 'new-url', name: 'new-title');
-    const duplicate = HttpSourceChapter(url: 'chapter-url', name: 'different-title');
+    final added = HttpSourceChapter(url: 'new-url', name: 'new-title');
+    final duplicate = HttpSourceChapter(url: 'chapter-url', name: 'different-title');
 
     await expectLater(
       container.read(chapterRepositoryProvider).batch(inserts: [added.toInsertable(1, index: 1), duplicate.toInsertable(1, index: 2)]),

@@ -146,7 +146,7 @@ class HttpSourceBytes extends SourceBytes {
 DartClass get _$HttpSourceChapter => DartClass<HttpSourceChapter>(($) => '''
 class HttpSourceChapter extends SourceChapter {
   // ${$.empty('HttpSourceChapter.new', () => HttpSourceChapter.new)}
-  const HttpSourceChapter({
+  HttpSourceChapter({
     required super.url,
     required super.name,
     super.date,
