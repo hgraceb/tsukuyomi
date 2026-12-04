@@ -32,9 +32,9 @@ void main() {
       SourceMangaTagType.other: 'other',
     };
     for (final entry in values.entries) {
-      final tag = SourceMangaTag(type: entry.key, name: 'Tag', id: '3269754496379892707');
+      final tag = SourceMangaTag(type: entry.key, name: 'Tag', id: 'tag-1');
       final json = jsonDecode(jsonEncode(tag)) as Map<String, dynamic>;
-      expect(json, {'type': entry.value, 'name': 'Tag', 'id': '3269754496379892707', 'url': null});
+      expect(json, {'type': entry.value, 'name': 'Tag', 'id': 'tag-1', 'url': null});
       expect(json.keys, ['type', 'name', 'id', 'url']);
       expect(SourceMangaTag.fromJson(json), tag);
       expect(SourceMangaTagType.fromJson(entry.value), same(entry.key));
