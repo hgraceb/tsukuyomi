@@ -19,7 +19,7 @@ extension DownloadTitleExtension on String {
     return validFullWidth.replaceAllMapped(RegExp(r'[. ]+$'), (m) => m[0]!.replaceAll('.', '․'));
   }
 
-  /// 将漫画或章节标题转换为不超过 240 个 UTF-8 字节的下载目录名
+  /// 生成不超过 240 个 UTF-8 字节的下载目录名
   String get toDownloadDirectoryName {
     // 目录名和哈希后缀共用的字节上限
     const maxBytes = 240;
@@ -45,7 +45,7 @@ extension DownloadTitleExtension on String {
     return '${utf8.decoder.convert(bytes, 0, end)}$suffix';
   }
 
-  /// 根据标题构造下载目录
+  /// 根据名称构造下载目录
   Directory toDownloadDirectory(String parentPath, {String prefix = ''}) {
     final name = toDownloadDirectoryName;
     if (name.isEmpty) throw const TsukuyomiDownloadException.emptyDirectoryName();

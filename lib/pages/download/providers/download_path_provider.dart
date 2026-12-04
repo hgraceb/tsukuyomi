@@ -18,8 +18,10 @@ class DownloadMangaPath extends _$DownloadMangaPath {
     final documents = await getApplicationDocumentsDirectory();
     // 应用下载文件夹路径
     final downloads = join(documents.path, App.name, App.downloadsPath);
+    // 图源下载文件夹路径
+    final sourceDirectory = source.name.toDownloadDirectory(downloads);
     // 漫画下载文件夹路径
-    return manga.title.toDownloadDirectory(join(downloads, source.name));
+    return manga.title.toDownloadDirectory(sourceDirectory.path);
   }
 }
 
