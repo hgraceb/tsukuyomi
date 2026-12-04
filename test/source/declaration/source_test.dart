@@ -19,7 +19,7 @@ main() {
   final query = HttpSourceQuery(keyword: 'more', page: 3, url: '/search?after=123');
   final entries = HttpSourceMangaEntries(
     mangas: [HttpSourceManga(url: '/manga', name: 'Title', cover: '/cover')],
-    nextQuery: query.nextPage,
+    nextQuery: query.nextPage(),
   );
   final HttpSourceManga manga = entries.mangas.single;
   final HttpSourceQuery? next = entries.nextQuery;

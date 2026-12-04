@@ -12,7 +12,7 @@ class TsukuyomiSource extends HttpSource {
     await Future.delayed(const Duration(seconds: 1));
     const prefix = 'Example Manga';
     return HttpSourceMangaEntries(
-      nextQuery: query.page < 3 ? query.nextPage : null,
+      nextQuery: query.page < 3 ? query.nextPage() : null,
       mangas: [
         HttpSourceManga(
           name: '$prefix Sea',

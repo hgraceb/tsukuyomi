@@ -152,7 +152,7 @@ void main() {
     expect(current().errors, isEmpty);
     pending.complete();
     await Future.wait([retry, duplicate]);
-    expect(source.requests.map((query) => query.page), [1, 7, 7]);
+    expect(source.requests.skip(1), [same(source.continuation), same(source.continuation)]);
     expect(current().results[installed.id]!.mangas.map((manga) => manga.url), ['1', '7']);
     expect(current().loadings, isEmpty);
   });
@@ -271,7 +271,7 @@ void main() {
 class _SearchSource extends NoInstalledSource {
   _SearchSource(super.id);
 
-  final continuation = HttpSourceQuery(page: 7, keyword: 'example');
+  final continuation = HttpSourceQuery(page: 7, keyword: 'example', url: '/search?after=123');
   final requests = <SourceQuery>[];
   Future<void>? pendingFirstPage;
   Future<void>? pendingPage;

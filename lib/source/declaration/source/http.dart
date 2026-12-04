@@ -245,7 +245,7 @@ class HttpSourceQuery extends SourceQuery {
   final String? url;
 
   // ${$.debug('nextPage', ($, $$) => $.nextPage)}
-  external HttpSourceQuery get nextPage;
+  external HttpSourceQuery nextPage({String? url});
 }
 ''');
 

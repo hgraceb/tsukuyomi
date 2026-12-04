@@ -6,11 +6,11 @@ class HttpSourceQuery extends SourceQuery {
     super.page,
     required super.keyword,
     this.url,
-  });
+  }) : assert(url == null || url.trim().isNotEmpty);
 
-  /// 本页查询地址
+  /// 当前页的查询地址
   final String? url;
 
-  /// 下一页查询条件
-  HttpSourceQuery get nextPage => HttpSourceQuery(page: page + 1, keyword: keyword);
+  /// 下一页的查询数据
+  HttpSourceQuery nextPage({String? url}) => HttpSourceQuery(page: page + 1, keyword: keyword, url: url);
 }
