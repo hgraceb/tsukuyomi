@@ -60,10 +60,12 @@ void main() {
       expect(await File(images.first.url).readAsBytes(), [1]);
     }, skip: !Platform.isWindows);
 
-    test('Download, rename, rescan and read a shortened chapter directory offline', () async {
+    test('Download, rescan and read a shortened chapter offline under a sanitized source directory', () async {
+      final source = _TestSource();
       final chapter = firstChapter.copyWith(title: '話' * 81);
       final service = container.read(downloadServiceProvider);
       final mangaDir = await service.getMangaDir(source, manga);
+      expect(p.basename(mangaDir.parent.path), 'Test꞉Source');
       final chapterDir = await service.getChapterDir(source, manga, chapter);
       final chapterName = p.basename(chapterDir.path);
       expect(utf8.encode(chapterName).length, 240);
@@ -96,4 +98,11 @@ void main() {
       expect(subscription.read(), isEmpty);
     });
   });
+}
+
+class _TestSource extends NoInstalledSource {
+  _TestSource() : super(1);
+
+  @override
+  String get name => 'Test:Source';
 }

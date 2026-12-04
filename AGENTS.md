@@ -6,6 +6,18 @@
 - 修改 `packages/tsukuyomi_sources/` 前先完整读取并遵守其中的 `AGENTS.md`，通过 `assets/sources` 关联目录修改时同样适用
 - 需要读取或者更新待办事项时，优先根据 `packages/tsukuyomi_sources/AGENTS.md` 指定的文件路径处理，未指定时再单独确认
 
+### 图源数据
+
+- 主工程不使用任何真实图源的名称、网址、信息和样本，只放在 `packages/tsukuyomi_sources/`，复现问题只保留触发条件，如：
+
+```markdown
+// Bad
+把报错的真实图源名直接写进宿主下载测试
+
+// Good
+用 Test:Source 验证源名中的半角冒号会被替换
+```
+
 ## 文档格式
 
 ### HTML 文档
