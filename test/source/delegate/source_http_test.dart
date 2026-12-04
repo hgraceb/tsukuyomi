@@ -25,9 +25,9 @@ class Example extends HttpSource {
   final String baseUrl = 'https://example.com';
 
   Future<HttpSourceMangaEntries> getMangaEntries(HttpSourceQuery query) async {
-    if (query.page == 4) return HttpSourceMangaEntries(mangas: []);
+    if (query.url == '/search?after=123') return HttpSourceMangaEntries(mangas: []);
     final mangas = ['/manga'].map((url) => HttpSourceManga(url: url, name: 'Title', cover: '/cover'));
-    return HttpSourceMangaEntries(mangas: mangas.toList(), nextQuery: HttpSourceQuery(page: 4, keyword: query.keyword));
+    return HttpSourceMangaEntries(mangas: mangas.toList(), nextQuery: query.nextPage(url: '/search?after=123'));
   }
 
   Future<HttpSourceMangaDetails> getMangaDetails(HttpSourceManga manga) async {
@@ -53,8 +53,9 @@ main() => Example();
     final host = IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance());
     final entries = await host.getMangaEntries(HttpSourceQuery(keyword: 'Title'));
     final nextQuery = entries.nextQuery!;
-    expect(nextQuery.page, 4);
+    expect(nextQuery.page, 2);
     expect(nextQuery.keyword, 'Title');
+    expect(nextQuery.url, '/search?after=123');
     final last = await host.getMangaEntries(nextQuery);
     expect(last.mangas, isEmpty);
     expect(last.nextQuery, isNull);
