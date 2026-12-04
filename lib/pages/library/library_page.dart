@@ -113,31 +113,29 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
         controller: widget.controller,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.all(12.0),
+            padding: const EdgeInsets.all(16.0),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                mainAxisSpacing: 12.0,
-                crossAxisSpacing: 12.0,
+                mainAxisSpacing: 16.0,
+                crossAxisSpacing: 16.0,
                 childAspectRatio: 0.66,
                 maxCrossAxisExtent: 200.0,
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: widget.mangas.length,
-                (context, index) => GestureDetector(
-                  onTap: () => context.pushNamed(TsukuyomiRouter.manga.name, params: {
-                    'mangaId': '${widget.mangas[index].id}',
-                  }),
-                  child: Card(
-                    borderOnForeground: false,
-                    clipBehavior: Clip.antiAlias,
+                (context, index) {
+                  final manga = widget.mangas[index];
+                  return MangaCover(
+                    title: manga.title,
+                    onTap: () => context.pushNamed(TsukuyomiRouter.manga.name, params: {'mangaId': '${manga.id}'}),
                     // TODO 添加请求头和加载动画
-                    child: CachedNetworkImage(
+                    image: CachedNetworkImage(
                       fit: BoxFit.cover,
-                      imageUrl: widget.mangas[index].cover,
+                      imageUrl: manga.cover,
                       errorWidget: (_, _, _) => const ErrorImageWidget(),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           ),
