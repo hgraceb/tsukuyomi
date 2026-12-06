@@ -3,7 +3,7 @@ import 'package:tsukuyomi/core/core.dart';
 
 /// 主题配置
 class TsukuyomiTheme {
-  TsukuyomiTheme(TsukuyomiThemeConfig themeConfig) {
+  TsukuyomiTheme(TsukuyomiThemeConfig themeConfig, {String? fontFamily}) {
     final colorScheme = themeConfig.colorScheme;
     const buttonStyle = ButtonStyle(
       textStyle: WidgetStatePropertyAll(
@@ -15,6 +15,7 @@ class TsukuyomiTheme {
     themeData = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      fontFamily: fontFamily,
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         shape: CircleBorder(),
       ),

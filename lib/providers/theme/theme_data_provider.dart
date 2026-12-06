@@ -13,13 +13,14 @@ part 'theme_data_provider.g.dart';
 ThemeInfo themeData(ThemeDataRef ref) {
   final themePreferences = ref.watch(themePreferenceProvider);
   final themePredefined = ref.watch(themePredefinedProvider);
+  final fontFamily = ref.watch(themeFontFamilyProvider);
   final lightThemeConfig = themePredefined[0];
   final darkThemeConfig = themePredefined[0];
 
   return ThemeInfo(
     themeMode: themePreferences.themeMode,
-    lightTheme: TsukuyomiTheme(lightThemeConfig).themeData,
-    darkTheme: TsukuyomiTheme(darkThemeConfig).themeData,
+    lightTheme: TsukuyomiTheme(lightThemeConfig, fontFamily: fontFamily).themeData,
+    darkTheme: TsukuyomiTheme(darkThemeConfig, fontFamily: fontFamily).themeData,
     // TODO 根据主题配置动态计算状态栏和导航栏图标的明暗度
     systemUiOverlayStyle: const SystemUiOverlayStyle(
       // 透明显示系统状态栏
