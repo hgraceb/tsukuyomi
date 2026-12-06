@@ -7,12 +7,10 @@ import 'package:tsukuyomi/providers/providers.dart';
 
 void main() {
   testWidgets(
-    'Light and dark themes follow the preferred interface language on Windows',
+    'Light and dark themes select their font from the preferred locales at startup',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
-      final container = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(preferences)]);
-      addTearDown(container.dispose);
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
 
       final platformFont = ThemeData().textTheme.bodyMedium!.fontFamily;
@@ -23,11 +21,13 @@ void main() {
         ([const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans', countryCode: 'TW')], chineseFont),
         ([const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'CN')], platformFont),
         ([const Locale('ja'), const Locale('zh', 'SG')], chineseFont),
+        ([const Locale('zh', 'MY')], chineseFont),
         ([const Locale('en'), const Locale('zh', 'CN')], platformFont),
         ([const Locale('zh')], platformFont),
       ]) {
         tester.platformDispatcher.localesTestValue = locales;
-        await tester.pump(Duration.zero);
+        final container = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(preferences)]);
+        addTearDown(container.dispose);
         final theme = container.read(themeDataProvider);
         expect(theme.lightTheme.textTheme.titleMedium!.fontFamily, expected, reason: locales.toString());
         expect(theme.darkTheme.primaryTextTheme.bodyMedium!.fontFamily, expected, reason: locales.toString());
