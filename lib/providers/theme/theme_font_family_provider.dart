@@ -11,8 +11,7 @@ class ThemeFontFamily extends _$ThemeFontFamily with WidgetsBindingObserver {
   @override
   String? build() {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return null;
-    final binding = WidgetsBinding.instance;
-    binding.addObserver(this);
+    final binding = WidgetsBinding.instance..addObserver(this);
     ref.onDispose(() => binding.removeObserver(this));
     return _resolveFontFamily(binding.platformDispatcher.locales);
   }
