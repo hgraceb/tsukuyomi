@@ -116,10 +116,10 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
             padding: const EdgeInsets.all(16.0),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                mainAxisSpacing: 16.0,
-                crossAxisSpacing: 16.0,
-                childAspectRatio: 0.66,
-                maxCrossAxisExtent: 200.0,
+                mainAxisSpacing: 12.0,
+                crossAxisSpacing: 12.0,
+                childAspectRatio: 2 / 3,
+                maxCrossAxisExtent: 176.0,
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: widget.mangas.length,
