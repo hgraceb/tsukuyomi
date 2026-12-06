@@ -6,5 +6,6 @@ export 'preferences/preferences_provider.dart';
 export 'router/router_provider.dart';
 export 'scroll/scroll_behavior_provider.dart';
 export 'theme/theme_data_provider.dart';
+export 'theme/theme_font_family_provider.dart';
 export 'theme/theme_predefined_provider.dart';
 export 'theme/theme_preferences_provider.dart';
