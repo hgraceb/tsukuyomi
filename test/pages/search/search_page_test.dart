@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,12 +37,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Search covers show source titles without surrounding whitespace', (tester) async {
+  testWidgets('Search results use titles and cover URLs without surrounding whitespace', (tester) async {
     const title = '星海  纪事？';
-    final manga = HttpSourceManga(url: '/manga', name: '\n $title \t', cover: 'https://example.test/cover');
+    const cover = 'https://example.test/cover';
+    final manga = HttpSourceManga(url: '/manga', name: '\n $title \t', cover: '\t $cover \n');
     await search(tester, _SearchSource(installed.id, mangas: [manga]));
     expect(find.text(title), findsOneWidget);
     expect(manga.name, title);
+    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).imageUrl, cover);
   });
 
   testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
