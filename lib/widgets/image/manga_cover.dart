@@ -15,7 +15,7 @@ class MangaCover extends StatelessWidget {
     end: Alignment.bottomCenter,
     stops: [0.0, 0.12, 0.24, 0.48, 0.64, 0.8, 1.0],
     colors: [
-      Colors.transparent,
+      Color(0x00000000),
       Color(0x05000000),
       Color(0x19000000),
       Color(0x5e000000),
