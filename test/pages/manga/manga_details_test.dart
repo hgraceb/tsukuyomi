@@ -298,7 +298,7 @@ void main() {
   test('Reopening a favorite search result after a detail URL change keeps its ID and chapters', () async {
     final container = await _seed();
     const title = '星海  纪事？';
-    final entry = HttpSourceManga(url: 'search-url', name: '\n $title \t', cover: 'cover');
+    final entry = HttpSourceManga(url: 'search-url', name: '\n $title \t', cover: '');
     final source = UpdateSourceFixture(
       details: HttpSourceMangaDetails(
         url: 'detail-url',
@@ -311,7 +311,8 @@ void main() {
     final repository = container.read(mangaRepositoryProvider);
     final updates = container.read(updateServiceProvider);
     final id = await service.insertSourceManga(source.id, entry);
-    expect((await repository.queryManga(id)).title, title);
+    final inserted = await repository.queryManga(id);
+    expect((inserted.title, inserted.cover), (title, ''));
     await service.updateFavorite(id, true);
     final first = await updates.updateManga(source, await repository.queryManga(id));
     expect(first.outcome, UpdateOutcome.updated);
@@ -323,6 +324,7 @@ void main() {
     expect(reopenedId, id);
     final reopened = await repository.queryManga(reopenedId);
     expect(reopened.title, title);
+    expect(reopened.cover, 'cover');
     expect(reopened.favorite, isTrue);
     expect(reopened.toHttpSourceManga().url, entry.url);
     final second = await updates.updateManga(source, reopened);
