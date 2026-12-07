@@ -10,7 +10,7 @@ class MangaRepository {
 
   Future<int> upsertManga(MangaTableCompanion manga) async {
     final table = database.mangaTable;
-    final updated = manga.cover.present && manga.cover.value.trim().isEmpty ? manga.copyWith(cover: const Value.absent()) : manga;
+    final updated = manga.cover.present && manga.cover.value.isEmpty ? manga.copyWith(cover: const Value.absent()) : manga;
     final row = await database.into(table).insertReturning(manga, onConflict: DoUpdate((_) => updated, target: [table.source, table.url]));
     return row.id;
   }

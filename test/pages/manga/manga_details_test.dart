@@ -298,12 +298,12 @@ void main() {
   test('Reopening a favorite search result after a detail URL change keeps its ID and chapters', () async {
     final container = await _seed();
     const title = '星海  纪事？';
-    final entry = HttpSourceManga(url: 'search-url', name: '\n $title \t', cover: '');
+    final entry = HttpSourceManga(url: 'search-url', name: '\n $title \t', cover: ' \t ');
     final source = UpdateSourceFixture(
       details: HttpSourceMangaDetails(
         url: 'detail-url',
         name: '\t$title\n',
-        cover: 'cover',
+        cover: '\n cover \t',
         chapters: [HttpSourceChapter(url: 'chapter-url', name: 'Chapter')],
       ),
     );
