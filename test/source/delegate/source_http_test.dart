@@ -25,9 +25,12 @@ class Example extends HttpSource {
   final String baseUrl = 'https://example.com';
 
   Future<HttpSourceMangaEntries> getMangaEntries(HttpSourceQuery query) async {
-    if (query.url == '/search?after=123') return HttpSourceMangaEntries(mangas: []);
+    if (query.url == '/search?after=123') {
+      final paths = query.extra as List<String>;
+      return HttpSourceMangaEntries(mangas: [for (final path in paths) HttpSourceManga(url: path, name: 'Next', cover: '')]);
+    }
     final mangas = ['/manga'].map((url) => HttpSourceManga(url: url, name: 'Title', cover: '/cover'));
-    return HttpSourceMangaEntries(mangas: mangas.toList(), nextQuery: query.nextPage(url: '/search?after=123'));
+    return HttpSourceMangaEntries(mangas: mangas.toList(), nextQuery: query.nextPage(url: '/search?after=123', extra: <String>['/next']));
   }
 
   Future<HttpSourceMangaDetails> getMangaDetails(HttpSourceManga manga) async {
@@ -57,7 +60,7 @@ main() => Example();
     expect(nextQuery.keyword, 'Title');
     expect(nextQuery.url, '/search?after=123');
     final last = await host.getMangaEntries(nextQuery);
-    expect(last.mangas, isEmpty);
+    expect(last.mangas.single.url, '/next');
     expect(last.nextQuery, isNull);
     final manga = entries.mangas.single;
     expect((manga.url, manga.name, manga.cover), ('/manga', 'Title', '/cover'));
