@@ -16,7 +16,7 @@ Future<SourceMangaEntries> readEntries(Source source, SourceQuery query) => sour
 Future<HttpSourceMangaEntries> readHttpEntries(HttpSource source, HttpSourceQuery query) => source.getMangaEntries(query);
 
 main() {
-  final query = HttpSourceQuery(keyword: 'more', page: 3, url: '/search?after=123');
+  final query = HttpSourceQuery(keyword: 'more', page: 3, url: '/search?after=123', extra: 'state');
   final entries = HttpSourceMangaEntries(
     mangas: [HttpSourceManga(url: '/manga', name: 'Title', cover: '/cover')],
     nextQuery: query.nextPage(),
@@ -24,10 +24,10 @@ main() {
   final HttpSourceManga manga = entries.mangas.single;
   final HttpSourceQuery? next = entries.nextQuery;
   final SourceMangaEntries core = entries;
-  return [manga.url, query.page, query.url, next!.page, next.url, core.mangas.single.name, core.nextQuery!.keyword];
+  return [manga.url, query.page, query.url, query.extra, next!.page, next.url, next.extra, core.mangas.single.name, core.nextQuery!.keyword];
 }
 ''';
-    expect(await evalValidSource(source), ['/manga', 3, '/search?after=123', 4, null, 'Title', 'more']);
+    expect(await evalValidSource(source), ['/manga', 3, '/search?after=123', 'state', 4, null, null, 'Title', 'more']);
   });
 
   test('Chapter image results expose typed images through HTTP, core and dynamic declarations', () async {
