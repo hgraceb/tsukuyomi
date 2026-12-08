@@ -5,6 +5,7 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
@@ -19,6 +20,8 @@ class SearchPage extends ConsumerWidget {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final provider = searchControllerProvider;
     final controller = ref.watch(provider.notifier);
+    final favorites = ref.watch(favoriteMangasStreamProvider).valueOrNull ?? const [];
+    final library = {for (final manga in favorites) (manga.source, manga.url)};
 
     return TsukuyomiAsyncScaffold(
       provider: provider,
@@ -74,6 +77,7 @@ class SearchPage extends ConsumerWidget {
                 child: _SearchPageResult(
                   controller: controller,
                   source: sources[index],
+                  library: library,
                   builder: builder,
                   padding: 16.0,
                 ),
@@ -88,11 +92,19 @@ class SearchPage extends ConsumerWidget {
 }
 
 class _SearchPageResult extends StatelessWidget {
-  const _SearchPageResult({required this.controller, required this.source, required this.builder, required this.padding});
+  const _SearchPageResult({
+    required this.controller,
+    required this.source,
+    required this.library,
+    required this.builder,
+    required this.padding,
+  });
 
   final SearchController controller;
 
   final DatabaseSource source;
+
+  final Set<(int, String)> library;
 
   final SliverDataBuilder<SearchState> builder;
 
@@ -164,6 +176,7 @@ class _SearchPageResult extends StatelessWidget {
                           final manga = mangas[index];
                           return MangaCover(
                             title: manga.name,
+                            showLibraryBadge: library.contains((source.id, manga.url)),
                             onTap: () => controller.pushMangaPage(context, source, manga),
                             image: CachedNetworkImage(
                               fit: BoxFit.cover,

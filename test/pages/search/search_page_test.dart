@@ -1,26 +1,31 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsukuyomi/core/core.dart';
-import 'package:tsukuyomi/database/database.dart' show DatabaseSource;
+import 'package:tsukuyomi/database/database.dart' show DatabaseManga, DatabaseSource;
 import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/search/search_page.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi/providers/platform/platform_metadata_provider.dart';
 import 'package:tsukuyomi/source/source.dart';
+import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 void main() {
   const installed = DatabaseSource(id: 1, name: 'Example', source: '');
 
-  Future<void> search(WidgetTester tester, _SearchSource source) async {
+  Future<void> search(WidgetTester tester, _SearchSource source, {Stream<List<DatabaseManga>>? favorites}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           keyboardVisibleProvider.overrideWithValue(false),
           statusBarHeightProvider.overrideWithValue(0),
           sourcesStreamProvider.overrideWith((ref) => Stream.value([installed])),
+          favoriteMangasStreamProvider.overrideWith((ref) => favorites ?? Stream.value([])),
           sourceByIdProvider(installed.id).overrideWith((ref) async => source),
         ],
         child: const MaterialApp(
@@ -67,6 +72,29 @@ void main() {
     await tester.tap(failed);
     await tester.pumpAndSettle();
     expect(empty, findsOneWidget);
+  });
+
+  testWidgets('Library badges follow the source and URL when a manga is added or removed', (tester) async {
+    const favorite = DatabaseManga(id: 1, source: 2, url: '/b', title: '', cover: '', favorite: true, auto: false, lastCheckAt: null);
+    final favorites = StreamController<List<DatabaseManga>>()..add([favorite]);
+    addTearDown(favorites.close);
+    final mangas = [for (final url in ['/a', '/b']) HttpSourceManga(url: url, name: 'Example', cover: '')];
+    await search(tester, _SearchSource(installed.id, mangas: mangas), favorites: favorites.stream);
+    expect(find.byType(LibraryBooksIcon), findsNothing);
+
+    favorites.add([favorite.copyWith(source: installed.id)]);
+    await tester.pumpAndSettle();
+    final covers = find.byType(MangaCover);
+    final label = find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'In library');
+    final badge = find.descendant(of: covers.at(1), matching: label);
+    expect(find.descendant(of: covers.first, matching: find.byType(LibraryBooksIcon)), findsNothing);
+    expect(tester.getSize(badge), const Size.square(20.0));
+    final icon = tester.element(find.byType(LibraryBooksIcon));
+    expect(IconTheme.of(icon).color, Theme.of(icon).colorScheme.onSecondary);
+
+    favorites.add([]);
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryBooksIcon), findsNothing);
   });
 }
 
