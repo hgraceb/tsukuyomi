@@ -165,23 +165,8 @@ class _SearchPageResult extends StatelessWidget {
                     ),
                     child: AspectRatio(
                       aspectRatio: 2 / 3,
-                      child: Consumer(builder: (context, ref, _) {
-                        if (index < mangas.length) {
-                          final manga = mangas[index];
-                          final key = (source: source.id, url: manga.url);
-                          final inLibrary = ref.watch(favoriteMangaKeysProvider.select((keys) => keys.contains(key)));
-                          return MangaCover(
-                            title: manga.name,
-                            showLibraryBadge: inLibrary,
-                            onTap: () => controller.pushMangaPage(context, source, manga),
-                            image: CachedNetworkImage(
-                              fit: BoxFit.cover,
-                              httpHeaders: state.headers,
-                              imageUrl: manga.cover,
-                              errorWidget: (_, _, _) => const ErrorImageWidget(),
-                            ),
-                          );
-                        }
+                      child: Builder(builder: (context) {
+                        if (index < mangas.length) return _SearchMangaCover(source: source, manga: mangas[index], headers: state.headers);
                         final hasError = state.error != null;
                         if (hasNextPage && !state.isLoading && !hasError) _loadNextPage(context, state.result);
                         return Card(
@@ -239,6 +224,33 @@ class _SearchPageResult extends StatelessWidget {
             );
           }),
         ),
+      ),
+    );
+  }
+}
+
+class _SearchMangaCover extends ConsumerWidget {
+  const _SearchMangaCover({required this.source, required this.manga, required this.headers});
+
+  final DatabaseSource source;
+
+  final SourceManga manga;
+
+  final Map<String, String>? headers;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = (source: source.id, url: manga.url);
+    final inLibrary = ref.watch(favoriteMangaKeysProvider.select((keys) => keys.contains(key)));
+    return MangaCover(
+      title: manga.name,
+      showLibraryBadge: inLibrary,
+      onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
+      image: CachedNetworkImage(
+        fit: BoxFit.cover,
+        httpHeaders: headers,
+        imageUrl: manga.cover,
+        errorWidget: (_, _, _) => const ErrorImageWidget(),
       ),
     );
   }
