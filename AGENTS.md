@@ -5,6 +5,15 @@
 - 修改应用的核心逻辑和页面布局前，若存在 `packages/tsukuyomi_sources/AGENTS.md`，先读取其中的参考项目说明并按需请求
 - 修改 `packages/tsukuyomi_sources/` 前先完整读取并遵守其中的 `AGENTS.md`，通过 `assets/sources` 关联目录修改时同样适用
 - 需要读取或者更新待办事项时，优先根据 `packages/tsukuyomi_sources/AGENTS.md` 指定的文件路径处理，未指定时再单独确认
+- 设计功能或处理评审时，优先沿用参考应用在同一场景的做法，额外处理应有明确的项目需求或已确认的实际问题作为依据
+
+```markdown
+// Bad
+在封面请求中按目标协议过滤 Referer，并自行接管重定向
+
+// Good
+封面请求使用作品网址的源地址作为 Referer，重定向交给 HTTP 客户端
+```
 
 ### 图源数据
 

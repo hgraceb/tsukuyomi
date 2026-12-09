@@ -52,7 +52,7 @@ void main() {
   });
 
   testWidgets('Search covers send only the origin of the manga URL', (tester) async {
-    final manga = HttpSourceManga(url: 'https://books.example/manga', name: 'Example', cover: 'https://cdn.example/cover');
+    final manga = HttpSourceManga(url: 'https://books.example/manga', name: 'Example', cover: 'http://cdn.example/cover');
     await search(tester, _SearchSource(installed.id, mangas: [manga]));
     expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).httpHeaders, {'Referer': 'https://books.example'});
   });
