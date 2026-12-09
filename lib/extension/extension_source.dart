@@ -2,14 +2,6 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 extension SourceExtension on Source {
-  /// 网络漫画请求头
-  Map<String, String>? get headers {
-    return switch (this) {
-      HttpSource source => source.getRequestHeaders(),
-      _ => null,
-    };
-  }
-
   /// 本地缓存管理器
   TsukuyomiCacheManager? getImageCacheManager(SourceImage image) {
     return switch (this) {

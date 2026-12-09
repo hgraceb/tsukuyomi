@@ -11,7 +11,6 @@ import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/search/search_page.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
 import 'package:tsukuyomi/providers/platform/platform_metadata_provider.dart';
-import 'package:tsukuyomi/source/source.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
@@ -50,6 +49,12 @@ void main() {
     expect(find.text(title), findsOneWidget);
     expect(manga.name, title);
     expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).imageUrl, cover);
+  });
+
+  testWidgets('Search covers send only the origin of the manga URL', (tester) async {
+    final manga = HttpSourceManga(url: 'https://books.example/manga', name: 'Example', cover: 'https://cdn.example/cover');
+    await search(tester, _SearchSource(installed.id, mangas: [manga]));
+    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).httpHeaders, {'Referer': 'https://books.example'});
   });
 
   testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
@@ -107,12 +112,18 @@ void main() {
   });
 }
 
-class _SearchSource extends NoInstalledSource {
-  _SearchSource(super.id, {this.mangas = const []});
+class _SearchSource extends Fake implements HttpSource {
+  _SearchSource(this.id, {this.mangas = const []});
+
+  @override
+  final int id;
 
   final List<HttpSourceManga> mangas;
 
   Object? error;
+
+  @override
+  Map<String, String> getRequestHeaders() => const {'Referer': 'https://reader.example', 'User-Agent': 'Test reader'};
 
   @override
   Future<HttpSourceMangaEntries> getMangaEntries(SourceQuery query) async {
