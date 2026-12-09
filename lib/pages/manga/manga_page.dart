@@ -105,11 +105,8 @@ class _MangaPageSliverAppBar extends StatelessWidget {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
     return builder(
-      select: (state) => (
-        manga: state.manga,
-        source: state.source,
-      ),
-      data: (state) => SliverStack(children: [
+      select: (state) => state.manga,
+      data: (manga) => SliverStack(children: [
         SliverToBoxAdapter(
           child: ShaderMask(
             shaderCallback: (rect) => const LinearGradient(
@@ -125,8 +122,8 @@ class _MangaPageSliverAppBar extends StatelessWidget {
                 opacity: 0.2,
                 child: CachedNetworkImage(
                   fit: BoxFit.cover,
-                  imageUrl: state.manga.cover,
-                  httpHeaders: state.source.headers,
+                  imageUrl: manga.cover,
+                  httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
                   errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
@@ -148,7 +145,8 @@ class _MangaPageSliverAppBar extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: CachedNetworkImage(
                       fit: BoxFit.cover,
-                      imageUrl: state.manga.cover,
+                      imageUrl: manga.cover,
+                      httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
                       errorWidget: (_, _, _) => const ErrorImageWidget(),
                     ),
                   ),
@@ -158,13 +156,13 @@ class _MangaPageSliverAppBar extends StatelessWidget {
           ),
         ),
         TsukuyomiSliverAppBar(
-          title: Text(state.manga.title),
+          title: Text(manga.title),
           actions: [
             IconButton(
-              onPressed: () => controller.toggleFavorite(state.manga),
-              tooltip: state.manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
-              color: state.manga.favorite ? colors.secondary : null,
-              icon: LibraryBooksIcon(filled: state.manga.favorite),
+              onPressed: () => controller.toggleFavorite(manga),
+              tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
+              color: manga.favorite ? colors.secondary : null,
+              icon: LibraryBooksIcon(filled: manga.favorite),
             ),
           ],
         ),

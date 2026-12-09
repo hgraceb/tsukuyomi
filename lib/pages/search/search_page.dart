@@ -139,7 +139,6 @@ class _SearchPageResult extends StatelessWidget {
         error: state.errors[source.id],
         result: state.results[source.id],
         isLoading: state.loadings.contains(source.id),
-        headers: state.cachedSources[source.id]?.headers,
       ),
       data: (state) => TsukuyomiAnimatedSwitcher(
         child: Card(
@@ -166,7 +165,7 @@ class _SearchPageResult extends StatelessWidget {
                     child: AspectRatio(
                       aspectRatio: 2 / 3,
                       child: Builder(builder: (context) {
-                        if (index < mangas.length) return _SearchMangaCover(source: source, manga: mangas[index], headers: state.headers);
+                        if (index < mangas.length) return _SearchMangaCover(source: source, manga: mangas[index]);
                         final hasError = state.error != null;
                         if (hasNextPage && !state.isLoading && !hasError) _loadNextPage(context, state.result);
                         return Card(
@@ -230,13 +229,11 @@ class _SearchPageResult extends StatelessWidget {
 }
 
 class _SearchMangaCover extends ConsumerWidget {
-  const _SearchMangaCover({required this.source, required this.manga, required this.headers});
+  const _SearchMangaCover({required this.source, required this.manga});
 
   final DatabaseSource source;
 
   final SourceManga manga;
-
-  final Map<String, String>? headers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -248,7 +245,7 @@ class _SearchMangaCover extends ConsumerWidget {
       onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
       image: CachedNetworkImage(
         fit: BoxFit.cover,
-        httpHeaders: headers,
+        httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
         imageUrl: manga.cover,
         errorWidget: (_, _, _) => const ErrorImageWidget(),
       ),

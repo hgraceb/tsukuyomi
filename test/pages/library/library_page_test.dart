@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,8 @@ import '../../fixtures/update_fixtures.dart';
 
 void main() {
   testWidgets('Favorites remain visible and open by manga ID when another source cannot initialize', (tester) async {
+    const cover = 'https://cdn.example/22.jpg';
+    var sourceLoads = 0;
     final router = GoRouter(
       routes: [
         GoRoute(path: '/', builder: (context, state) => const LibraryPage()),
@@ -29,14 +32,17 @@ void main() {
           favoriteMangasStreamProvider.overrideWith(
             (ref) => Stream.value([
               mangaFixture(11),
-              mangaFixture(22, source: 2),
+              mangaFixture(22, source: 2).copyWith(url: 'https://books.example:8443/series/22?lang=en#info', cover: cover),
               mangaFixture(33, source: 3),
               mangaFixture(44, source: 4),
             ]),
           ),
           sourceRepositoryProvider.overrideWithValue(_Sources()),
           sourceByIdProvider(1).overrideWith((ref) async => UpdateSourceFixture()),
-          sourceByIdProvider(2).overrideWith((ref) async => throw const FormatException('Invalid source script')),
+          sourceByIdProvider(2).overrideWith((ref) async {
+            sourceLoads++;
+            throw const FormatException('Invalid source script');
+          }),
           sourceByIdProvider(3).overrideWith((ref) async => UpdateSourceFixture(id: 3)),
         ],
         child: MaterialApp.router(
@@ -49,9 +55,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widgetList<Tab>(find.byType(Tab)).map((tab) => tab.text), ['A', 'B', 'C', '4']);
+    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage).first).httpHeaders, isEmpty);
     await tester.tap(find.text('B'));
     await tester.pumpAndSettle();
     expect(find.text('manga-title-22').hitTestable(), findsOneWidget);
+    final image = find.byWidgetPredicate((widget) => widget is CachedNetworkImage && widget.imageUrl == cover);
+    expect(tester.widget<CachedNetworkImage>(image).httpHeaders, {'Referer': 'https://books.example:8443'});
+    expect(sourceLoads, 0);
     await tester.tap(find.text('C'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('manga-title-33'));
