@@ -63,9 +63,7 @@ class MangaCover extends StatelessWidget {
                 ),
               ),
             ),
-            if (showLibraryBadge) ...[
-              const Positioned(top: 4.0, left: 4.0, child: _LibraryBadge()),
-            ],
+            if (showLibraryBadge) const Positioned(top: 4.0, left: 4.0, child: _LibraryBadge()),
           ],
         ),
       ),
