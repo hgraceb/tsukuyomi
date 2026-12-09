@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/extension/extension.dart';
+import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 
 import 'manga_controller.dart';
@@ -101,6 +102,8 @@ class _MangaPageSliverAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
     return builder(
       select: (state) => (
         manga: state.manga,
@@ -159,10 +162,9 @@ class _MangaPageSliverAppBar extends StatelessWidget {
           actions: [
             IconButton(
               onPressed: () => controller.toggleFavorite(state.manga),
-              icon: Icon(
-                color: state.manga.favorite ? Colors.red : null,
-                state.manga.favorite ? Icons.favorite : Icons.favorite_outline,
-              ),
+              tooltip: state.manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
+              color: state.manga.favorite ? colors.secondary : null,
+              icon: LibraryBooksIcon(filled: state.manga.favorite),
             ),
           ],
         ),

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:tsukuyomi/widgets/icon/library_books_icon.dart';
 
 /// 带书名的漫画封面
 class MangaCover extends StatelessWidget {
-  const MangaCover({super.key, required this.image, required this.title, required this.onTap});
+  const MangaCover({super.key, required this.image, required this.title, required this.onTap, this.showLibraryBadge = false});
 
   final Widget image;
 
   final String title;
 
   final VoidCallback onTap;
+
+  final bool showLibraryBadge;
 
   static const _gradient = LinearGradient(
     begin: Alignment.topCenter,
@@ -60,8 +63,26 @@ class MangaCover extends StatelessWidget {
                 ),
               ),
             ),
+            if (showLibraryBadge) const Positioned(top: 4.0, left: 4.0, child: _LibraryBadge()),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LibraryBadge extends StatelessWidget {
+  const _LibraryBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3.0),
+      decoration: BoxDecoration(color: colors.secondary, borderRadius: BorderRadius.circular(6.0)),
+      child: IconTheme(
+        data: IconThemeData(size: 14.0, color: colors.onSecondary),
+        child: const LibraryBooksIcon(),
       ),
     );
   }

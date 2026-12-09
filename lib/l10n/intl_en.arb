@@ -2,6 +2,8 @@
   "debugTitle": "Debug",
   "searchHint": "Search mangas...",
   "libraryTitle": "Library",
+  "addToLibrary": "Add to library",
+  "removeFromLibrary": "Remove from library",
   "updateTitle": "Updates",
   "updateProgress": "{downloaded} / {public} · {total}",
   "@updateProgress": {"placeholders": {"downloaded": {"type": "String"}, "public": {"type": "String"}, "total": {"type": "String"}}},
