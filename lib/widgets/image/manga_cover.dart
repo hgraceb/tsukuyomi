@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/widgets/icon/library_books_icon.dart';
 
 /// 带书名的漫画封面
@@ -80,15 +79,12 @@ class _LibraryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      label: TsukuyomiLocalizations.of(context)!.inLibrary,
-      child: Container(
-        padding: const EdgeInsets.all(3.0),
-        decoration: BoxDecoration(color: colors.secondary, borderRadius: BorderRadius.circular(6.0)),
-        child: IconTheme(
-          data: IconThemeData(size: 14.0, color: colors.onSecondary),
-          child: const LibraryBooksIcon(),
-        ),
+    return Container(
+      padding: const EdgeInsets.all(3.0),
+      decoration: BoxDecoration(color: colors.secondary, borderRadius: BorderRadius.circular(6.0)),
+      child: IconTheme(
+        data: IconThemeData(size: 14.0, color: colors.onSecondary),
+        child: const LibraryBooksIcon(),
       ),
     );
   }

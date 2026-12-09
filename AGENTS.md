@@ -188,6 +188,16 @@ class DownloadEnqueueResult with _$DownloadEnqueueResult {
 }
 ```
 
+- 沿用 Flutter 组件自带的无障碍行为，只有需求明确要求支持屏幕阅读器时，才添加专用语义标签和朗读文案，如：
+
+```dart
+// Bad
+Semantics(label: l10n.inLibrary, child: const LibraryBooksIcon())
+
+// Good
+const LibraryBooksIcon()
+```
+
 ### 页面控制
 
 - Controller 内部使用的计数器和缓存可以放在私有实例字段中，页面需要展示的数据优先通过 `state` 发布和订阅，如：

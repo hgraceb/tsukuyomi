@@ -85,11 +85,11 @@ void main() {
     favorites.add([favorite.copyWith(source: installed.id)]);
     await tester.pumpAndSettle();
     final covers = find.byType(MangaCover);
-    final label = find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'In library');
-    final badge = find.descendant(of: covers.at(1), matching: label);
-    expect(find.descendant(of: covers.first, matching: find.byType(LibraryBooksIcon)), findsNothing);
-    expect(tester.getSize(badge), const Size.square(20.0));
-    final icon = tester.element(find.byType(LibraryBooksIcon));
+    final books = find.byType(LibraryBooksIcon);
+    expect(find.descendant(of: covers.first, matching: books), findsNothing);
+    final badge = find.descendant(of: covers.at(1), matching: books);
+    expect(tester.getSize(find.ancestor(of: badge, matching: find.byType(Positioned)).first), const Size.square(20.0));
+    final icon = tester.element(badge);
     expect(IconTheme.of(icon).color, Theme.of(icon).colorScheme.onSecondary);
 
     favorites.add([]);
