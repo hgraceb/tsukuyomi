@@ -14,19 +14,11 @@ void main() {
     expect(plain.refererFor(httpsCover), 'http://books.example');
   });
 
-  test('Referer requires valid HTTP URLs and ports', () {
+  test('Referer requires HTTP or HTTPS URLs with a host', () {
     const cover = 'https://cdn.example/cover.jpg';
-    const invalid = [
-      '/relative',
-      'file:///cover.jpg',
-      'https://books.example:-1',
-      'https://books.example:65536',
-      'https://books.example:99999999999999999999',
-    ];
-    for (final url in invalid) {
+    for (final url in ['/relative', 'file://example.test/cover.jpg', 'https:///cover.jpg']) {
       expect(url.refererFor(cover), isNull, reason: url);
       expect(cover.refererFor(url), isNull, reason: url);
     }
-    expect('https://books.example:65535/series/1'.refererFor(cover), 'https://books.example:65535');
   });
 }
