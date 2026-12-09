@@ -245,7 +245,7 @@ class _SearchMangaCover extends ConsumerWidget {
       onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
       image: CachedNetworkImage(
         fit: BoxFit.cover,
-        httpHeaders: {'Referer': ?manga.url.httpOrigin},
+        httpHeaders: {if (manga.url.refererFor(manga.cover) case final referer?) 'Referer': referer},
         imageUrl: manga.cover,
         errorWidget: (_, _, _) => const ErrorImageWidget(),
       ),

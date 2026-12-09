@@ -133,7 +133,7 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
                     image: CachedNetworkImage(
                       fit: BoxFit.cover,
                       imageUrl: manga.cover,
-                      httpHeaders: {'Referer': ?manga.url.httpOrigin},
+                      httpHeaders: {if (manga.url.refererFor(manga.cover) case final referer?) 'Referer': referer},
                       errorWidget: (_, _, _) => const ErrorImageWidget(),
                     ),
                   );

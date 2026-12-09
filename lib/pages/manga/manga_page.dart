@@ -123,7 +123,7 @@ class _MangaPageSliverAppBar extends StatelessWidget {
                 child: CachedNetworkImage(
                   fit: BoxFit.cover,
                   imageUrl: manga.cover,
-                  httpHeaders: {'Referer': ?manga.url.httpOrigin},
+                  httpHeaders: {if (manga.url.refererFor(manga.cover) case final referer?) 'Referer': referer},
                   errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
@@ -146,7 +146,7 @@ class _MangaPageSliverAppBar extends StatelessWidget {
                     child: CachedNetworkImage(
                       fit: BoxFit.cover,
                       imageUrl: manga.cover,
-                      httpHeaders: {'Referer': ?manga.url.httpOrigin},
+                      httpHeaders: {if (manga.url.refererFor(manga.cover) case final referer?) 'Referer': referer},
                       errorWidget: (_, _, _) => const ErrorImageWidget(),
                     ),
                   ),
