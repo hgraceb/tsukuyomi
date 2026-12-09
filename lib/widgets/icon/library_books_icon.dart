@@ -21,26 +21,26 @@ class _LibraryBooksPainter extends IconPainter {
 
   final bool filled;
 
+  void _drawBook(Canvas canvas, Rect rect, Paint paint) {
+    final book = RRect.fromRectAndRadius(rect, const Radius.circular(0.85));
+    if (filled) {
+      canvas.drawRRect(book, paint);
+    } else {
+      final inside = RRect.fromRectAndRadius(rect.deflate(1.25), const Radius.circular(0.3));
+      canvas.drawDRRect(book, inside, paint);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     super.paint(canvas, size);
     final paint = fillPaint;
-    void drawBook(Rect rect) {
-      final book = RRect.fromRectAndRadius(rect, const Radius.circular(0.85));
-      if (filled) {
-        canvas.drawRRect(book, paint);
-      } else {
-        final inside = RRect.fromRectAndRadius(rect.deflate(1.25), const Radius.circular(0.3));
-        canvas.drawDRRect(book, inside, paint);
-      }
-    }
-
-    drawBook(const Rect.fromLTWH(2.0, 6.0, 4.0, 15.0));
-    drawBook(const Rect.fromLTWH(8.0, 3.0, 4.5, 18.0));
+    _drawBook(canvas, const Rect.fromLTWH(2.0, 6.0, 4.0, 15.0), paint);
+    _drawBook(canvas, const Rect.fromLTWH(8.0, 3.0, 4.5, 18.0), paint);
     canvas.save();
     canvas.translate(13.5, 6.0);
     canvas.rotate(-0.30);
-    drawBook(const Rect.fromLTWH(0.0, 0.0, 4.3, 15.7));
+    _drawBook(canvas, const Rect.fromLTWH(0.0, 0.0, 4.3, 15.7), paint);
     canvas.restore();
   }
 

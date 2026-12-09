@@ -103,6 +103,7 @@ class _MangaPageSliverAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
     return builder(
       select: (state) => (
         manga: state.manga,
@@ -162,7 +163,7 @@ class _MangaPageSliverAppBar extends StatelessWidget {
             IconButton(
               onPressed: () => controller.toggleFavorite(state.manga),
               tooltip: state.manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
-              color: state.manga.favorite ? Theme.of(context).colorScheme.secondary : null,
+              color: state.manga.favorite ? colors.secondary : null,
               icon: LibraryBooksIcon(filled: state.manga.favorite),
             ),
           ],

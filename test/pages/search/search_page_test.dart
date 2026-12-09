@@ -81,16 +81,25 @@ void main() {
     final mangas = [for (final url in ['/a', '/b']) HttpSourceManga(url: url, name: 'Example', cover: '')];
     await search(tester, _SearchSource(installed.id, mangas: mangas), favorites: favorites.stream);
     expect(find.byType(LibraryBooksIcon), findsNothing);
-
-    favorites.add([favorite.copyWith(source: installed.id)]);
-    await tester.pumpAndSettle();
     final covers = find.byType(MangaCover);
+    final first = tester.widget<MangaCover>(covers.first);
+
+    final saved = favorite.copyWith(source: installed.id);
+    favorites.add([saved]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<MangaCover>(covers.first), same(first));
     final books = find.byType(LibraryBooksIcon);
     expect(find.descendant(of: covers.first, matching: books), findsNothing);
     final badge = find.descendant(of: covers.at(1), matching: books);
     expect(tester.getSize(find.ancestor(of: badge, matching: find.byType(Positioned)).first), const Size.square(20.0));
     final icon = tester.element(badge);
     expect(IconTheme.of(icon).color, Theme.of(icon).colorScheme.onSecondary);
+
+    final second = tester.widget<MangaCover>(covers.at(1));
+    favorites.add([saved.copyWith(title: 'Updated title')]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<MangaCover>(covers.first), same(first));
+    expect(tester.widget<MangaCover>(covers.at(1)), same(second));
 
     favorites.add([]);
     await tester.pumpAndSettle();

@@ -198,6 +198,21 @@ Semantics(label: l10n.inLibrary, child: const LibraryBooksIcon())
 const LibraryBooksIcon()
 ```
 
+- 在多处或较深的组件树中使用主题颜色、本地化文案时，优先在当前作用域提取为局部变量，如：
+
+```dart
+// Bad
+color: manga.favorite ? Theme.of(context).colorScheme.secondary : null,
+tooltip: manga.favorite ? TsukuyomiLocalizations.of(context)!.removeFromLibrary : TsukuyomiLocalizations.of(context)!.addToLibrary,
+
+// Good
+final colors = Theme.of(context).colorScheme;
+final l10n = TsukuyomiLocalizations.of(context)!;
+// 构建详情按钮时
+color: manga.favorite ? colors.secondary : null,
+tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
+```
+
 ### 页面控制
 
 - Controller 内部使用的计数器和缓存可以放在私有实例字段中，页面需要展示的数据优先通过 `state` 发布和订阅，如：
@@ -210,6 +225,16 @@ final visibleChapters = ref.watch(provider.notifier).chapters; // MangaPage
 // Good
 List<DatabaseChapter> _chapters = []; // MangaController
 final visibleChapters = ref.watch(provider.select((state) => state.valueOrNull?.chapters)); // MangaPage
+```
+
+- 优先通过 `select` 订阅 provider 实际使用的值，前后选值按 `==` 比较，普通列表即使内容相同，新建后也会触发更新，如：
+
+```dart
+// Bad
+final mangas = ref.watch(favoriteMangasStreamProvider).valueOrNull ?? const [];
+
+// Good
+final mangas = ref.watch(favoriteMangasStreamProvider.select((value) => value.valueOrNull ?? const []));
 ```
 
 - Controller 按轮次分配从 1 开始的编号时，私有字段保存当前编号，优先递增再取本次的值，如：

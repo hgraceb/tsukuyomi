@@ -20,8 +20,6 @@ class SearchPage extends ConsumerWidget {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final provider = searchControllerProvider;
     final controller = ref.watch(provider.notifier);
-    final favorites = ref.watch(favoriteMangasStreamProvider).valueOrNull ?? const [];
-    final library = {for (final manga in favorites) (manga.source, manga.url)};
 
     return TsukuyomiAsyncScaffold(
       provider: provider,
@@ -77,7 +75,6 @@ class SearchPage extends ConsumerWidget {
                 child: _SearchPageResult(
                   controller: controller,
                   source: sources[index],
-                  library: library,
                   builder: builder,
                   padding: 16.0,
                 ),
@@ -95,7 +92,6 @@ class _SearchPageResult extends StatelessWidget {
   const _SearchPageResult({
     required this.controller,
     required this.source,
-    required this.library,
     required this.builder,
     required this.padding,
   });
@@ -103,8 +99,6 @@ class _SearchPageResult extends StatelessWidget {
   final SearchController controller;
 
   final DatabaseSource source;
-
-  final Set<(int, String)> library;
 
   final SliverDataBuilder<SearchState> builder;
 
@@ -171,12 +165,14 @@ class _SearchPageResult extends StatelessWidget {
                     ),
                     child: AspectRatio(
                       aspectRatio: 2 / 3,
-                      child: Builder(builder: (context) {
+                      child: Consumer(builder: (context, ref, _) {
                         if (index < mangas.length) {
                           final manga = mangas[index];
+                          final key = (source: source.id, url: manga.url);
+                          final inLibrary = ref.watch(favoriteMangaKeysProvider.select((keys) => keys.contains(key)));
                           return MangaCover(
                             title: manga.name,
-                            showLibraryBadge: library.contains((source.id, manga.url)),
+                            showLibraryBadge: inLibrary,
                             onTap: () => controller.pushMangaPage(context, source, manga),
                             image: CachedNetworkImage(
                               fit: BoxFit.cover,
