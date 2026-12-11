@@ -24,6 +24,7 @@ class _ThemePreviewPageState extends ConsumerState<ThemePreviewPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
 
     return TsukuyomiScaffold(
       body: CustomScrollView(
@@ -36,7 +37,7 @@ class _ThemePreviewPageState extends ConsumerState<ThemePreviewPage> {
           ]),
           _SliverComponentDecoration(
             child: IconTheme.merge(
-              data: IconThemeData(size: 48.0, color: Theme.of(context).colorScheme.primary),
+              data: IconThemeData(size: 48.0, color: colors.primary),
               child: const TsukuyomiLogo(),
             ),
           ),
