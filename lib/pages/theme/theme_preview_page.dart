@@ -4,6 +4,7 @@ import 'package:sliver_tools/sliver_tools.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/providers/providers.dart';
+import 'package:tsukuyomi/widgets/widgets.dart';
 
 /// 主题预览页面
 class ThemePreviewPage extends ConsumerStatefulWidget {
@@ -23,6 +24,7 @@ class _ThemePreviewPageState extends ConsumerState<ThemePreviewPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
 
     return TsukuyomiScaffold(
       body: CustomScrollView(
@@ -33,6 +35,12 @@ class _ThemePreviewPageState extends ConsumerState<ThemePreviewPage> {
             ),
             const TsukuyomiSliverLeadingAppBar(),
           ]),
+          _SliverComponentDecoration(
+            child: IconTheme.merge(
+              data: IconThemeData(size: 48.0, color: colors.primary),
+              child: const TsukuyomiLogo(),
+            ),
+          ),
           const _SliverComponentDecoration(
             child: _ButtonStyleButton(),
           ),
