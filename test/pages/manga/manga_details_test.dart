@@ -13,6 +13,7 @@ import 'package:tsukuyomi/database/database.dart';
 import 'package:tsukuyomi/pages/chapter/chapter_service.dart';
 import 'package:tsukuyomi/pages/chapter/providers/chapter_sync_with_source.dart';
 import 'package:tsukuyomi/pages/download/download_service.dart';
+import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_controller.dart';
 import 'package:tsukuyomi/pages/manga/manga_repository.dart';
 import 'package:tsukuyomi/pages/manga/manga_service.dart';
@@ -29,6 +30,82 @@ void main() {
 
   setUpAll(() {
     if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
+  });
+
+  test('A fresh library follows index order even when the old book IDs are out of order', () async {
+    final index = _json();
+    final source = index.single as Map<String, dynamic>;
+    final manga = _mangaJson(index);
+    final container = await _seed(
+      index: [
+        {
+          ...source,
+          'name': 'Beta',
+          'mangas': [
+            {...manga, 'id': 90, 'title': 'Z'},
+            {...manga, 'id': 10, 'title': 'A', 'url': 'another-url'},
+          ],
+        },
+        {...source, 'name': 'alpha'},
+      ],
+    );
+    final groups = await container.read(favoriteMangasGroupBySourceProvider.future);
+    expect(groups.keys.map((source) => source.name.split('\n').first), ['Beta', 'alpha']);
+    expect(groups.values.first.map((book) => book.title), ['Z', 'A']);
+    expect(groups.values.first.first.url, manga['url']);
+    expect(groups.values.last.single.url, manga['url']);
+    expect(groups.values.first.first.id, isNot(groups.values.last.single.id));
+  });
+
+  test('Importing a search result reuses its ID, progress and download on subsequent opens', () async {
+    final index = _json();
+    final book = _mangaJson(index)
+      ..remove('description')
+      ..['cover'] = '  index-cover  ';
+    final entry = HttpSourceMangaDetails(url: book['url'], name: 'Search result', cover: 'cover', description: 'Synopsis', chapters: []);
+    final checked = DateTime.utc(2026, 11, 15);
+    final documents = await useTemporaryDocumentsDirectory();
+    final file = File(p.join(documents.path, 'library.sqlite'));
+    _mockIndex([
+      {...index.single as Map<String, dynamic>, 'mangas': []},
+    ]);
+    final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
+    final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
+    final int id;
+    try {
+      final source = await database.select(database.sourceTable).getSingle();
+      id = await container.read(mangaServiceProvider).insertSourceManga(source.id, entry);
+      await container.read(mangaRepositoryProvider).updateLastCheckAt(id, checked);
+      final chapter = chaptersFixture(id, total: 1).single.copyWith(progress: 7);
+      await database.into(database.chapterTable).insert(chapter);
+      await database.into(database.downloadTable).insert(chapter.toDownloadable(source.id));
+    } finally {
+      container.dispose();
+      await database.close();
+    }
+
+    _mockIndex(index);
+    for (var i = 0; i < 2; i++) {
+      final reopened = TsukuyomiDatabase.forTesting(NativeDatabase(file));
+      final reader = ProviderContainer(overrides: [databaseProvider.overrideWithValue(reopened)]);
+      try {
+        final manga = await _read(reader);
+        expect(manga.id, id);
+        expect(manga.title, book['title']);
+        expect(manga.cover, 'index-cover');
+        expect(manga.description, entry.description);
+        expect(manga.favorite, isTrue);
+        expect(manga.auto, isTrue);
+        expect(manga.lastCheckAt?.toUtc(), checked);
+        final chapters = await reader.read(mangaRepositoryProvider).watchChapters(id).first;
+        expect(chapters.single.progress, 7);
+        expect((await reopened.select(reopened.downloadTable).getSingle()).chapter, chapters.single.id);
+        expect(await reader.read(mangaServiceProvider).insertSourceManga(manga.source, entry), id);
+      } finally {
+        reader.dispose();
+        await reopened.close();
+      }
+    }
   });
 
   test('Index reimport trims title edges and finds a chapter downloaded after refresh', () async {
@@ -274,7 +351,7 @@ void main() {
     expect(inserted.favorite, isFalse);
     expect(inserted.auto, isFalse);
     expect(inserted.lastCheckAt, null);
-    expect(await _read(container), original);
+    expect(await container.read(mangaRepositoryProvider).queryManga(original.id), original);
     expect(await database.select(database.mangaTable).get(), hasLength(2));
   });
 
@@ -399,7 +476,7 @@ void main() {
     );
     await expectLater(container.read(chapterSyncWithSourceProvider(source, original)).sync(), throwsFormatException);
     final repository = container.read(mangaRepositoryProvider);
-    const update = MangaTableCompanion(id: Value(1600), languages: Value(['pt-br']));
+    final update = MangaTableCompanion(id: Value(original.id), languages: const Value(['pt-br']));
     await expectLater(repository.updateManga(update), throwsFormatException);
     expect(await _read(container), original);
 
@@ -426,7 +503,7 @@ void main() {
   ]) {
     test('Malformed stored ${entry.column} reports an error instead of returning an empty value', () async {
       final container = await _seed();
-      await container.read(databaseProvider).customStatement('UPDATE manga SET ${entry.column} = ? WHERE id = ?', [entry.value, 1600]);
+      await container.read(databaseProvider).customStatement('UPDATE manga SET ${entry.column} = ?', [entry.value]);
       await expectLater(_read(container), entry.matcher);
     });
   }
@@ -438,8 +515,8 @@ List<dynamic> _json() => jsonDecode(File('test/fixtures/manga_index.json').readA
 
 Map<String, dynamic> _mangaJson(List<dynamic> json) => (json.single['mangas'] as List<dynamic>).single as Map<String, dynamic>;
 
-Future<ProviderContainer> _seed({bool omitDetails = false}) async {
-  final json = _json();
+Future<ProviderContainer> _seed({List<dynamic>? index, bool omitDetails = false}) async {
+  final json = index ?? _json();
   if (omitDetails) {
     final manga = _mangaJson(json);
     for (final key in _detailFields) {
@@ -472,7 +549,10 @@ void _mockIndex(List<dynamic> json) {
   });
 }
 
-Future<DatabaseManga> _read(ProviderContainer container) => container.read(mangaRepositoryProvider).queryManga(1600);
+Future<DatabaseManga> _read(ProviderContainer container) {
+  final database = container.read(databaseProvider);
+  return database.select(database.mangaTable).getSingle();
+}
 
 void _expectEmptyDetails(DatabaseManga manga) {
   expect(manga.status, SourceMangaStatus.unknown);

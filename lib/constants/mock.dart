@@ -11,7 +11,7 @@ class MockDatabase {
 
   final List<DatabaseSource> sources;
 
-  final List<DatabaseManga> mangas;
+  final List<MangaTableCompanion> mangas;
 }
 
 class MockSource {
@@ -39,7 +39,6 @@ class MockSource {
 
 class MockManga {
   MockManga._({
-    required this.id,
     required this.url,
     required this.title,
     required this.cover,
@@ -52,19 +51,16 @@ class MockManga {
   });
 
   factory MockManga.fromJson(Map<String, dynamic> json) => MockManga._(
-    id: json['id'] as int,
     url: json['url'],
     title: json['title'],
     cover: json['cover'],
     auto: json['auto'] == true,
-    status: json['status'] == null ? SourceMangaStatus.unknown : SourceMangaStatus.fromJson(json['status']),
-    description: json['description'] ?? '',
-    authors: (json['authors'] as List<dynamic>?)?.map((e) => SourceMangaAuthor.fromJson(e)).toList() ?? [],
-    tags: (json['tags'] as List<dynamic>?)?.map((e) => SourceMangaTag.fromJson(e)).toList() ?? [],
-    languages: (json['languages'] as List<dynamic>?)?.cast<String>() ?? [],
+    status: json['status'] == null ? null : SourceMangaStatus.fromJson(json['status']),
+    description: json['description'],
+    authors: (json['authors'] as List<dynamic>?)?.map((e) => SourceMangaAuthor.fromJson(e)).toList(),
+    tags: (json['tags'] as List<dynamic>?)?.map((e) => SourceMangaTag.fromJson(e)).toList(),
+    languages: (json['languages'] as List<dynamic>?)?.cast<String>(),
   );
-
-  final int id;
 
   final String url;
 
@@ -74,15 +70,31 @@ class MockManga {
 
   final bool auto;
 
-  final SourceMangaStatus status;
+  final SourceMangaStatus? status;
 
-  final String description;
+  final String? description;
 
-  final List<SourceMangaAuthor> authors;
+  final List<SourceMangaAuthor>? authors;
 
-  final List<SourceMangaTag> tags;
+  final List<SourceMangaTag>? tags;
 
-  final List<String> languages;
+  final List<String>? languages;
+
+  MangaTableCompanion toInsertable(int source) {
+    return MangaTableCompanion.insert(
+      source: source,
+      url: url,
+      title: title.trim(),
+      cover: cover.trim(),
+      favorite: const Value(true),
+      auto: Value(auto),
+      status: Value.absentIfNull(status),
+      description: Value.absentIfNull(description),
+      authors: Value.absentIfNull(authors),
+      tags: Value.absentIfNull(tags),
+      languages: Value.absentIfNull(languages),
+    );
+  }
 }
 
 Future<MockDatabase> getMockDatabase() async {
@@ -101,23 +113,7 @@ Future<MockDatabase> getMockDatabase() async {
       ],
       mangas: [
         for (final source in sources) ...[
-          for (final manga in source.mangas) ...[
-            DatabaseManga(
-              id: manga.id,
-              source: source.id,
-              url: manga.url,
-              title: manga.title.trim(),
-              cover: manga.cover,
-              favorite: true,
-              auto: manga.auto,
-              lastCheckAt: null,
-              status: manga.status,
-              description: manga.description,
-              authors: manga.authors,
-              tags: manga.tags,
-              languages: manga.languages,
-            ),
-          ],
+          for (final manga in source.mangas) manga.toInsertable(source.id),
         ],
       ],
     );
@@ -126,15 +122,12 @@ Future<MockDatabase> getMockDatabase() async {
     final sourceCode = base64.encode(utf8.encode(await rootBundle.loadString(mockSource.path)));
     final databaseSource = DatabaseSource(id: mockSource.id, name: mockSource.nameWithPath, source: sourceCode);
     // TODO 使用更通用的方式获取示例漫画数据
-    final mockManga = DatabaseManga(
-      id: 0,
+    final mockManga = MangaTableCompanion.insert(
       source: mockSource.id,
       url: '16,74,176,213,218,266,381,385,404,461,477,481,516,603,609,626,640,657,715,716',
       title: 'Example Manga',
       cover: 'https://picsum.photos/id/384/800/1200',
-      favorite: true,
-      auto: false,
-      lastCheckAt: null,
+      favorite: const Value(true),
     );
     return MockDatabase._(sources: [databaseSource], mangas: [mockManga]);
   } catch (e) {

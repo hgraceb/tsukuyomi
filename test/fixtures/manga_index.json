@@ -5,7 +5,6 @@
     "path": "assets/sources/example.dart",
     "mangas": [
       {
-        "id": 1600,
         "title": "Space Post Office",
         "url": "https://example.com/series/000123",
         "cover": "https://example.com/covers/000123.jpg",
