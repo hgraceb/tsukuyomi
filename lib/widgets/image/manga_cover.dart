@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:tsukuyomi/widgets/icon/library_books_icon.dart';
 
-/// 带书名的漫画封面
+/// 漫画封面默认最大像素宽度
+const double kDefaultMaxCoverWidth = 176.0;
+
+/// 漫画封面
 class MangaCover extends StatelessWidget {
   const MangaCover({super.key, required this.image, required this.title, required this.onTap, this.showLibraryBadge = false});
 
@@ -12,9 +15,6 @@ class MangaCover extends StatelessWidget {
   final VoidCallback onTap;
 
   final bool showLibraryBadge;
-
-  /// 书架封面的最大宽度，搜索封面也按此宽度解码
-  static const double maxWidth = 176.0;
 
   static const _gradient = LinearGradient(
     begin: Alignment.topCenter,

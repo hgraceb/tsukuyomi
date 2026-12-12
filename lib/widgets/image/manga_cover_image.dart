@@ -43,7 +43,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       key: _imageKey,
       imageUrl: widget.cover,
       httpHeaders: {if (widget.url.httpOrigin case final origin?) 'Referer': origin},
-      memCacheWidth: (MangaCover.maxWidth * MediaQuery.devicePixelRatioOf(context)).round(),
+      memCacheWidth: (kDefaultMaxCoverWidth * MediaQuery.devicePixelRatioOf(context)).round(),
       fit: BoxFit.cover,
       fadeOutDuration: Duration.zero,
       placeholder: (_, _) => const Center(child: LoadingLogo()),

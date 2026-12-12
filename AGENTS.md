@@ -317,6 +317,18 @@ List<DartDeclaration> get $mangaDetails {
 
 ### 文档注释
 
+- 为通用组件、字段和常量写注释时，用简短的中文说明核心功能，避免限定具体页面或调用场景，如：
+
+```dart
+// Bad
+/// 书架封面的最大宽度，搜索封面也按此宽度解码
+const double kDefaultMaxCoverWidth = 176.0;
+
+// Good
+/// 漫画封面默认最大像素宽度
+const double kDefaultMaxCoverWidth = 176.0;
+```
+
 - 文档注释只写一行简短说明，优先遵循代码即文档的风格，尽量不分段或者补充示例，也不把长说明压成一行，如：
 
 ```dart
