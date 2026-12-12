@@ -1,9 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:tsukuyomi/extension/extension.dart';
-import 'package:tsukuyomi/l10n/l10n.dart';
 
-import 'loading_logo.dart';
+import 'image_placeholder.dart';
 import 'manga_cover.dart';
 
 /// 漫画封面图片
@@ -23,18 +22,7 @@ class MangaCoverImage extends StatefulWidget {
 class _MangaCoverImageState extends State<MangaCoverImage> {
   Key? _imageKey;
 
-  Widget _buildRetryButton() {
-    final l10n = TsukuyomiLocalizations.of(context)!;
-    final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: IconButton(
-        tooltip: l10n.retry,
-        icon: const Icon(Icons.refresh_rounded),
-        color: colors.onSurfaceVariant,
-        onPressed: () => setState(() => _imageKey = UniqueKey()),
-      ),
-    );
-  }
+  void _retry() => setState(() => _imageKey = UniqueKey());
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +34,8 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       memCacheWidth: (kDefaultMaxCoverWidth * MediaQuery.devicePixelRatioOf(context)).round(),
       fit: BoxFit.cover,
       fadeOutDuration: Duration.zero,
-      placeholder: (_, _) => const Center(child: LoadingLogo()),
-      errorWidget: (_, _, _) => _buildRetryButton(),
+      placeholder: (_, _) => const ImagePlaceholder(),
+      errorWidget: (_, _, _) => ImagePlaceholder(onRetry: _retry),
     );
   }
 }

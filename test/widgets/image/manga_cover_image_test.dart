@@ -49,7 +49,12 @@ void main() {
     expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [352, 352]);
   });
 
-  testWidgets('A slow cover fades in the themed logo and a missing cover skips the request', (tester) async {
+  testWidgets('A slow cover cross-fades the logo into retry and a missing cover skips the request', (tester) async {
+    double opacityOf(Finder target) {
+      final fades = find.ancestor(of: target, matching: find.byType(FadeTransition));
+      return tester.widgetList<FadeTransition>(fades).fold(1.0, (opacity, fade) => opacity * fade.opacity.value);
+    }
+
     final pending = StreamController<FileResponse>();
     final requests = mockCoverRequests(response: pending.stream);
     await showCovers(
@@ -70,12 +75,58 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.byType(Shimmer), findsOneWidget);
     await tester.pump(Duration.zero);
-    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(tester.getSize(logo), const Size.square(32.0));
     expect(tester.widget<TsukuyomiLogo>(logo).color, Theme.of(tester.element(logo)).colorScheme.primary);
+
     pending.addError(StateError('Offline'));
     await pending.close();
+    await tester.pump(Duration.zero);
+    expect(logo, findsOneWidget);
+    expect(opacityOf(logo), 1.0);
+    final retry = find.byIcon(Icons.refresh_rounded);
+    expect(opacityOf(retry), 0.0);
+    await tester.pump(const Duration(milliseconds: 250));
+    final progress = Curves.easeIn.transform(0.5);
+    expect(opacityOf(logo), closeTo(1.0 - progress, 0.01));
+    expect(opacityOf(retry), closeTo(progress, 0.01));
     await tester.pumpAndSettle();
+    expect(logo, findsNothing);
+    expect(retry, findsOneWidget);
+  });
+
+  testWidgets('A quick failure never starts the delayed logo during the transition', (tester) async {
+    final pending = StreamController<FileResponse>();
+    mockCoverRequests(response: pending.stream);
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+    await tester.pump(const Duration(milliseconds: 180));
+    pending.addError(StateError('Offline'));
+    await pending.close();
+    await tester.pump(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(find.byType(TsukuyomiLogo), findsNothing);
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Reduced motion replaces the static logo immediately on failure', (tester) async {
+    final pending = StreamController<FileResponse>();
+    mockCoverRequests(response: pending.stream);
+    await showCovers(
+      tester,
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: MangaCoverImage(cover: cover, url: url),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(TsukuyomiLogo), findsOneWidget);
+    expect(find.byType(Shimmer), findsNothing);
+
+    pending.addError(StateError('Offline'));
+    await pending.close();
+    await tester.pump(Duration.zero);
+    expect(find.byType(TsukuyomiLogo), findsNothing);
     expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
   });
 

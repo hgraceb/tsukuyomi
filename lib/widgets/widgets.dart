@@ -15,7 +15,7 @@ export 'icon/library_books_icon.dart';
 export 'icon/progress_circle_icon.dart';
 export 'icon/tsukuyomi_logo.dart';
 export 'icon/waiting_download_icon.dart';
-export 'image/loading_logo.dart';
+export 'image/image_placeholder.dart';
 export 'image/manga_cover.dart';
 export 'image/manga_cover_image.dart';
 export 'indicator/circular_progress_indicator_painter.dart';
