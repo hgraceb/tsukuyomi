@@ -8,11 +8,14 @@ import 'package:tsukuyomi/pages/library/library_page.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/source/source_repository.dart';
 import 'package:tsukuyomi/pages/source/source_service.dart';
+import 'package:tsukuyomi/widgets/image/manga_cover.dart';
 
+import '../../fixtures/cover_cache.dart';
 import '../../fixtures/update_fixtures.dart';
 
 void main() {
   testWidgets('Favorites remain visible and open by manga ID when another source cannot initialize', (tester) async {
+    mockCoverRequests();
     const cover = 'https://cdn.example/22.jpg';
     var sourceLoads = 0;
     final router = GoRouter(
@@ -58,13 +61,13 @@ void main() {
     expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage).first).httpHeaders, isEmpty);
     await tester.tap(find.text('B'));
     await tester.pumpAndSettle();
-    expect(find.text('manga-title-22').hitTestable(), findsOneWidget);
+    expect(find.widgetWithText(MangaCover, 'manga-title-22').hitTestable(), findsOneWidget);
     final image = find.byWidgetPredicate((widget) => widget is CachedNetworkImage && widget.imageUrl == cover);
     expect(tester.widget<CachedNetworkImage>(image).httpHeaders, {'Referer': 'https://books.example:8443'});
     expect(sourceLoads, 0);
     await tester.tap(find.text('C'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('manga-title-33'));
+    await tester.tapAt(tester.getCenter(find.text('manga-title-33')));
     await tester.pumpAndSettle();
     expect(find.text('detail-33'), findsOneWidget);
   });

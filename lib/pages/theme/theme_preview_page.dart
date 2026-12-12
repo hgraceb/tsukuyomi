@@ -36,10 +36,7 @@ class _ThemePreviewPageState extends ConsumerState<ThemePreviewPage> {
             const TsukuyomiSliverLeadingAppBar(),
           ]),
           _SliverComponentDecoration(
-            child: IconTheme.merge(
-              data: IconThemeData(size: 48.0, color: colors.primary),
-              child: const TsukuyomiLogo(),
-            ),
+            child: TsukuyomiLogo(size: 48.0, color: colors.primary),
           ),
           const _SliverComponentDecoration(
             child: _ButtonStyleButton(),

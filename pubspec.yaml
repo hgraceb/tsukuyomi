@@ -64,6 +64,8 @@ dependencies:
   pool: 1.5.2
   # 动画效果
   flutter_animate: 4.5.2
+  # 流光动画
+  shimmer: 3.0.0
   # Sliver 组件扩展
   sliver_tools: 0.2.12
   # 集合操作

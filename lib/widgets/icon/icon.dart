@@ -1,16 +1,20 @@
 import 'package:flutter/widgets.dart';
 
 class IconBuilder extends StatelessWidget {
-  const IconBuilder({super.key, required this.builder});
+  const IconBuilder({super.key, this.size, this.color, required this.builder});
+
+  final double? size;
+
+  final Color? color;
 
   final CustomPainter Function(Color color) builder;
 
   @override
   Widget build(BuildContext context) {
     final iconTheme = IconTheme.of(context);
-    final iconSize = iconTheme.size!;
+    final iconSize = size ?? iconTheme.size!;
     final iconOpacity = iconTheme.opacity ?? 1.0;
-    Color iconColor = iconTheme.color!;
+    Color iconColor = color ?? iconTheme.color!;
     if (iconOpacity != 1.0) {
       iconColor = iconColor.withValues(alpha: iconColor.a * iconOpacity);
     }

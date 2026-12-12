@@ -225,6 +225,20 @@ color: manga.favorite ? colors.secondary : null,
 tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
 ```
 
+### 项目依赖
+
+- 在 `pubspec.yaml` 中新增依赖时，参考相邻依赖的注释，用简短的中文说明核心功能，避免限定具体页面或使用场景，如：
+
+```yaml
+# Bad
+# 封面加载流光
+shimmer: 3.0.0
+
+# Good
+# 流光动画
+shimmer: 3.0.0
+```
+
 ### 页面控制
 
 - Controller 内部使用的计数器和缓存可以放在私有实例字段中，页面需要展示的数据优先通过 `state` 发布和订阅，如：

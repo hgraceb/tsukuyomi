@@ -14,10 +14,13 @@ import 'package:tsukuyomi/providers/platform/platform_metadata_provider.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
+import '../../fixtures/cover_cache.dart';
+
 void main() {
   const installed = DatabaseSource(id: 1, name: 'Example', source: '');
 
   Future<void> search(WidgetTester tester, _SearchSource source, {Stream<List<DatabaseManga>>? favorites}) async {
+    mockCoverRequests();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

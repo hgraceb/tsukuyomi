@@ -3,17 +3,12 @@ import 'package:flutter/widgets.dart';
 import 'icon.dart';
 
 /// 应用图标
-class TsukuyomiLogo extends StatelessWidget {
-  const TsukuyomiLogo({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconBuilder(builder: (color) => _TsukuyomiLogoPainter(color: color));
-  }
+class TsukuyomiLogo extends IconBuilder {
+  const TsukuyomiLogo({super.key, super.size, super.color}) : super(builder: _TsukuyomiLogoPainter.new);
 }
 
 class _TsukuyomiLogoPainter extends IconPainter {
-  _TsukuyomiLogoPainter({required super.color});
+  _TsukuyomiLogoPainter(Color color) : super(color: color);
 
   @override
   void paint(Canvas canvas, Size size) {

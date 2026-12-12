@@ -1,9 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart' hide SearchController;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
-import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
@@ -243,12 +241,7 @@ class _SearchMangaCover extends ConsumerWidget {
       title: manga.name,
       showLibraryBadge: inLibrary,
       onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
-      image: CachedNetworkImage(
-        fit: BoxFit.cover,
-        httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
-        imageUrl: manga.cover,
-        errorWidget: (_, _, _) => const ErrorImageWidget(),
-      ),
+      image: MangaCoverImage(cover: manga.cover, url: manga.url),
     );
   }
 }

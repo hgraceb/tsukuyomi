@@ -46,19 +46,21 @@ class MangaCover extends StatelessWidget {
               left: -1.0,
               right: -1.0,
               bottom: -1.0,
-              child: Container(
-                decoration: const BoxDecoration(gradient: _gradient),
-                padding: const EdgeInsets.fromLTRB(9.0, 32.0, 9.0, 9.0),
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.0,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 4.0)],
+              child: IgnorePointer(
+                child: Container(
+                  decoration: const BoxDecoration(gradient: _gradient),
+                  padding: const EdgeInsets.fromLTRB(9.0, 32.0, 9.0, 9.0),
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.0,
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
+                      shadows: [Shadow(color: Colors.black, blurRadius: 4.0)],
+                    ),
                   ),
                 ),
               ),

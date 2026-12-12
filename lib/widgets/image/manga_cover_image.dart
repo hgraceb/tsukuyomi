@@ -1,0 +1,51 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:tsukuyomi/extension/extension.dart';
+import 'package:tsukuyomi/l10n/l10n.dart';
+
+import 'loading_logo.dart';
+
+/// 漫画封面图片
+class MangaCoverImage extends StatefulWidget {
+  const MangaCoverImage({super.key, required this.cover, required this.url});
+
+  /// 封面地址
+  final String cover;
+
+  /// 作品地址
+  final String url;
+
+  @override
+  State<MangaCoverImage> createState() => _MangaCoverImageState();
+}
+
+class _MangaCoverImageState extends State<MangaCoverImage> {
+  Key? _imageKey;
+
+  Widget _buildRetryButton() {
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: IconButton(
+        tooltip: l10n.retry,
+        icon: const Icon(Icons.refresh_rounded),
+        color: colors.onSurfaceVariant,
+        onPressed: () => setState(() => _imageKey = UniqueKey()),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
+    return CachedNetworkImage(
+      key: _imageKey,
+      imageUrl: widget.cover,
+      httpHeaders: {if (widget.url.httpOrigin case final origin?) 'Referer': origin},
+      fit: BoxFit.cover,
+      fadeOutDuration: Duration.zero,
+      placeholder: (_, _) => const Center(child: LoadingLogo()),
+      errorWidget: (_, _, _) => _buildRetryButton(),
+    );
+  }
+}
