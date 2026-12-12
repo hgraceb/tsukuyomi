@@ -41,7 +41,13 @@ class TsukuyomiDatabase extends _$TsukuyomiDatabase {
         await batch((batch) async {
           final mockDatabase = await getMockDatabase();
           batch.insertAllOnConflictUpdate(sourceTable, mockDatabase.sources);
-          batch.insertAllOnConflictUpdate(mangaTable, mockDatabase.mangas);
+          for (final manga in mockDatabase.mangas) {
+            batch.insert(
+              mangaTable,
+              manga,
+              onConflict: DoUpdate((_) => manga, target: [mangaTable.source, mangaTable.url]),
+            );
+          }
         });
       },
     );

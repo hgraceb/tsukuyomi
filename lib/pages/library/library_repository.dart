@@ -11,6 +11,7 @@ class LibraryRepository {
   Stream<List<DatabaseManga>> watchFavoriteMangas() {
     final query = database.select(database.mangaTable);
     query.where((row) => row.favorite.equals(true));
+    query.orderBy([(row) => OrderingTerm.asc(row.id)]);
     return query.watch();
   }
 
