@@ -118,7 +118,7 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
                 mainAxisSpacing: 12.0,
                 crossAxisSpacing: 12.0,
                 childAspectRatio: 2 / 3,
-                maxCrossAxisExtent: 176.0,
+                maxCrossAxisExtent: MangaCover.maxWidth,
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: widget.mangas.length,

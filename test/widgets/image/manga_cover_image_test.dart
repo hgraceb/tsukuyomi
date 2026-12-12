@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,29 @@ void main() {
     );
     await tester.pump(Duration.zero);
   }
+
+  testWidgets('Different card sizes share a cover decode width that follows the display pixel ratio', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final requests = mockCoverRequests();
+    const image = MangaCoverImage(cover: cover, url: url);
+    await showCovers(
+      tester,
+      const Row(
+        children: [
+          SizedBox(width: 100.0, child: image),
+          SizedBox(width: 160.0, child: image),
+        ],
+      ),
+    );
+    final images = find.byType(CachedNetworkImage);
+    expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [264, 264]);
+    expect(requests, [cover]);
+
+    tester.view.devicePixelRatio = 2.0;
+    await tester.pumpAndSettle();
+    expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [352, 352]);
+  });
 
   testWidgets('A slow cover fades in the themed logo and a missing cover skips the request', (tester) async {
     final pending = StreamController<FileResponse>();

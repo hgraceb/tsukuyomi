@@ -13,6 +13,9 @@ class MangaCover extends StatelessWidget {
 
   final bool showLibraryBadge;
 
+  /// 书架封面的最大宽度，搜索封面也按此宽度解码
+  static const double maxWidth = 176.0;
+
   static const _gradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
