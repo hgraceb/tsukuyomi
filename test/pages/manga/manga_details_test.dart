@@ -37,15 +37,15 @@ void main() {
     _mockIndex(
       [
         {..._source, 'name': 'Beta', 'mangas': 'assets/sources/beta.json'},
-        {..._source, 'name': 'Disabled', 'enabled': false, 'mangas': 'assets/sources/disabled.json'},
+        {..._source, 'name': 'Disabled', 'mangas': 'assets/sources/disabled.json', 'enabled': false},
         {..._source, 'name': 'alpha', 'mangas': 'assets/sources/alpha.json'},
       ],
       files: {
-        'assets/sources/beta.json': [
+        'assets/sources/beta.json': jsonEncode([
           {...manga, 'id': 90, 'title': 'Z'},
           {...manga, 'id': 10, 'title': 'A', 'url': 'another-url'},
-        ],
-        'assets/sources/alpha.json': [manga],
+        ]),
+        'assets/sources/alpha.json': jsonEncode([manga]),
       },
     );
     final container = await _openLibrary();
@@ -64,11 +64,34 @@ void main() {
     expect(database.mangas.single.title.value, 'Example Manga');
   });
 
-  test('A missing manga file is reported instead of loading the public example', () async {
+  test('A missing manga file skips the import without loading the public example', () async {
     _mockIndex([
       {..._source, 'mangas': 'assets/sources/missing.json'},
     ]);
-    await expectLater(getMockDatabase(), throwsFlutterError);
+    final database = await getMockDatabase();
+    expect(database.sources, isEmpty);
+    expect(database.mangas, isEmpty);
+  });
+
+  test('An existing library stays readable when a manga file contains invalid JSON', () async {
+    final documents = await useTemporaryDocumentsDirectory();
+    final file = File(p.join(documents.path, 'library.sqlite'));
+
+    Future<DatabaseManga> readManga() async {
+      final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
+      try {
+        return await database.select(database.mangaTable).getSingle();
+      } finally {
+        await database.close();
+      }
+    }
+
+    _mockManga(_mangaJson());
+    final original = await readManga();
+    const path = 'assets/sources/example.json';
+    final source = {..._source, 'mangas': path};
+    _mockIndex([source], files: {path: '[{'});
+    expect(await readManga(), original);
   });
 
   test('Importing a search result reuses its ID, progress and download on subsequent opens', () async {
@@ -520,7 +543,7 @@ void main() {
 
 const _detailFields = ['status', 'description', 'authors', 'tags', 'languages'];
 
-const _source = {'enabled': true, 'name': 'Example Source', 'source': 'assets/sources/example.dart'};
+const _source = {'name': 'Example Source', 'source': 'assets/sources/example.dart', 'enabled': true};
 
 Map<String, dynamic> _mangaJson() {
   final mangas = jsonDecode(File('test/fixtures/example.json').readAsStringSync()) as List<dynamic>;
@@ -555,16 +578,16 @@ void _mockManga(Map<String, dynamic> manga) {
   _mockIndex(
     [source],
     files: {
-      path: [manga],
+      path: jsonEncode([manga]),
     },
   );
 }
 
-void _mockIndex(List<dynamic>? index, {Map<String, List<dynamic>> files = const {}}) {
+void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}}) {
   final assets = {
     if (index != null) 'assets/sources/index.json': jsonEncode(index),
     'assets/sources/example.dart': 'main() => null;',
-    for (final file in files.entries) file.key: jsonEncode(file.value),
+    ...files,
   };
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   rootBundle.clear();

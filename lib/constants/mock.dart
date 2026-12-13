@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -15,22 +16,22 @@ class MockDatabase {
 }
 
 class MockSource {
-  MockSource._({required this.name, required this.source, required this.enabled, this.mangas});
+  MockSource._({required this.name, required this.source, this.mangas, required this.enabled});
 
   factory MockSource.fromJson(Map<String, dynamic> json) => MockSource._(
     name: json['name'],
     source: json['source'],
-    enabled: json['enabled'],
     mangas: json['mangas'],
+    enabled: json['enabled'],
   );
 
   final String name;
 
   final String source;
 
-  final bool enabled;
-
   final String? mangas;
+
+  final bool enabled;
 
   late final id = name.hashCode;
 
@@ -105,6 +106,15 @@ class MockManga {
 }
 
 Future<MockDatabase> getMockDatabase() async {
+  try {
+    return await _loadMockDatabase();
+  } catch (error, stackTrace) {
+    log('Failed to load mock database', error: error, stackTrace: stackTrace);
+    return MockDatabase._(sources: [], mangas: []);
+  }
+}
+
+Future<MockDatabase> _loadMockDatabase() async {
   final String index;
   try {
     index = await rootBundle.loadString('assets/sources/index.json');
