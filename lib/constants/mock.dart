@@ -120,20 +120,11 @@ Future<MockDatabase> getMockDatabase() async {
 }
 
 Future<MockDatabase> _loadMockDatabase() async {
-  final String index;
+  String index;
   try {
-    index = await rootBundle.loadString('assets/sources/index.json');
+    index = await rootBundle.loadString(Assets.sourceIndex);
   } on FlutterError {
-    final mockSource = MockSource._(name: 'Example Source', source: Assets.sourceExample, enabled: true);
-    // TODO 使用更通用的方式获取示例漫画数据
-    final mockManga = MangaTableCompanion.insert(
-      source: mockSource.id,
-      url: '16,74,176,213,218,266,381,385,404,461,477,481,516,603,609,626,640,657,715,716',
-      title: 'Example Manga',
-      cover: 'https://picsum.photos/id/384/800/1200',
-      favorite: const Value(true),
-    );
-    return MockDatabase._(sources: [await mockSource.loadSource()], mangas: [mockManga]);
+    index = await rootBundle.loadString(Assets.exampleIndex);
   }
 
   final decoded = jsonDecode(index) as List<dynamic>;

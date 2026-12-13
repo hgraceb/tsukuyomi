@@ -59,9 +59,12 @@ void main() {
 
   test('The public example loads when the source index is absent', () async {
     _mockIndex(null);
-    final database = await getMockDatabase();
-    expect(database.sources.single.name, 'Example Source\nassets/sources/example.dart');
-    expect(database.mangas.single.title.value, 'Example Manga');
+    final container = await _openLibrary();
+    final groups = await container.read(favoriteMangasGroupBySourceProvider.future);
+    expect(groups.keys.single.name, 'Example Source\nassets/sources/example.dart');
+    final manga = groups.values.single.single;
+    expect(manga.title, 'Example Manga');
+    expect(manga.auto, isFalse);
   });
 
   for (final (field, file) in [('source', 'missing.dart'), ('mangas', 'missing.json')]) {
@@ -595,6 +598,7 @@ void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}}) {
   rootBundle.clear();
   messenger.setMockMessageHandler('flutter/assets', (message) async {
     final key = utf8.decode(message!.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes));
+    if (key.startsWith('assets/example/')) return ByteData.sublistView(await File(key).readAsBytes());
     final content = assets[key];
     return content == null ? null : ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
   });

@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Example Source",
+    "source": "assets/sources/example.dart",
+    "mangas": "assets/example/mangas.json",
+    "enabled": true
+  }
+]
