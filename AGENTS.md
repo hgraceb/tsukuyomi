@@ -325,7 +325,7 @@ List<DartDeclaration> get $mangaDetails {
 const double kDefaultMaxCoverWidth = 176.0;
 
 // Good
-/// 漫画封面默认最大像素宽度
+/// 漫画封面默认最大逻辑像素宽度
 const double kDefaultMaxCoverWidth = 176.0;
 ```
 

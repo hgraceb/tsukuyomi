@@ -62,10 +62,8 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
   Widget build(BuildContext context) {
     final onRetry = widget.onRetry;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final child = Center(
-      key: ValueKey(onRetry == null ? 'loading' : 'error'),
-      child: onRetry == null ? _buildLoadingLogo(disableAnimations) : _buildRetryButton(onRetry),
-    );
+    final key = ValueKey(onRetry == null ? 'loading' : 'error');
+    final child = Center(key: key, child: onRetry == null ? _buildLoadingLogo(disableAnimations) : _buildRetryButton(onRetry));
     if (disableAnimations) return child;
     return TsukuyomiAnimatedSwitcher(
       duration: const Duration(milliseconds: 500),

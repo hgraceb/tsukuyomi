@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tsukuyomi/widgets/icon/library_books_icon.dart';
 
-/// 漫画封面默认最大像素宽度
+/// 漫画封面默认最大逻辑像素宽度
 const double kDefaultMaxCoverWidth = 176.0;
 
 /// 漫画封面
