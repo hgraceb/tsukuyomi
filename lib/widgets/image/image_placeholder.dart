@@ -7,10 +7,13 @@ import 'package:tsukuyomi/core/core.dart';
 
 /// 图片加载和失败时的占位图标
 class ImagePlaceholder extends StatefulWidget {
-  const ImagePlaceholder({super.key, this.failed = false});
+  const ImagePlaceholder({super.key, this.failed = false, this.logoSize = 32.0});
 
   /// 图片是否加载失败
   final bool failed;
+
+  /// 加载图标尺寸
+  final double logoSize;
 
   @override
   State<ImagePlaceholder> createState() => _ImagePlaceholderState();
@@ -46,11 +49,11 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
   Widget _buildIcon(BuildContext context, double value, Widget? child) {
     final colors = Theme.of(context).colorScheme;
     if (value == 1.0) return Icon(Icons.refresh_rounded, color: colors.onSurfaceVariant);
-    if (MediaQuery.disableAnimationsOf(context)) return TsukuyomiLogo(size: 32.0, color: colors.primary);
+    if (MediaQuery.disableAnimationsOf(context)) return TsukuyomiLogo(size: widget.logoSize, color: colors.primary);
 
     // 正反向播放在同一进度使用相同的轮廓
     final progress = Curves.easeInOutCubic.transform(value);
-    final size = lerpDouble(32.0, 24.0, progress)!;
+    final size = lerpDouble(widget.logoSize, IconTheme.of(context).size, progress)!;
     final color = Color.lerp(colors.primary, colors.onSurfaceVariant, progress)!;
     return Shimmer.fromColors(
       baseColor: Color.lerp(colors.primary.withValues(alpha: 0.25), colors.onSurfaceVariant, progress)!,
