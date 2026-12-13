@@ -612,9 +612,12 @@ void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}, boo
   rootBundle.clear();
   messenger.setMockMessageHandler('flutter/assets', (message) async {
     final key = utf8.decode(message!.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes));
-    if (includeExample && key.startsWith('assets/example/')) return ByteData.sublistView(await File(key).readAsBytes());
     final content = assets[key];
-    return content == null ? null : ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
+    if (content != null) return ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
+    if (includeExample && (key == 'assets/example/index.json' || key == 'assets/sources/example.json')) {
+      return ByteData.sublistView(await File(key).readAsBytes());
+    }
+    return null;
   });
   addTearDown(() {
     rootBundle.clear();

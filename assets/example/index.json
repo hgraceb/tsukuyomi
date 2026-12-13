@@ -2,7 +2,7 @@
   {
     "name": "Example Source",
     "source": "assets/sources/example.dart",
-    "mangas": "assets/example/mangas.json",
+    "mangas": "assets/sources/example.json",
     "enabled": true
   }
 ]
