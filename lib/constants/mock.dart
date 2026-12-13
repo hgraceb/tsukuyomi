@@ -15,26 +15,33 @@ class MockDatabase {
 }
 
 class MockSource {
-  MockSource._({required this.name, required this.path, required this.enabled, required this.mangas});
+  MockSource._({required this.name, required this.source, required this.enabled, this.mangas});
 
   factory MockSource.fromJson(Map<String, dynamic> json) => MockSource._(
     name: json['name'],
-    path: json['path'],
+    source: json['source'],
     enabled: json['enabled'],
-    mangas: (json['mangas'] as List).map((e) => MockManga.fromJson(e)).toList(),
+    mangas: json['mangas'],
   );
 
   final String name;
 
-  final String path;
+  final String source;
 
   final bool enabled;
 
-  final List<MockManga> mangas;
+  final String? mangas;
 
   late final id = name.hashCode;
 
-  late final nameWithPath = '$name\n$path';
+  late final nameWithPath = '$name\n$source';
+
+  Future<List<MangaTableCompanion>> loadMangas() async {
+    final path = mangas;
+    if (path == null) return [];
+    final decoded = jsonDecode(await rootBundle.loadString(path)) as List<dynamic>;
+    return [for (final manga in decoded) MockManga.fromJson(manga).toInsertable(id)];
+  }
 }
 
 class MockManga {
@@ -98,28 +105,12 @@ class MockManga {
 }
 
 Future<MockDatabase> getMockDatabase() async {
+  final String index;
   try {
-    final decoded = jsonDecode(await rootBundle.loadString('assets/sources/index.json')) as List<dynamic>;
-    final sources = decoded.map((e) => MockSource.fromJson(e as Map<String, dynamic>)).where((e) => e.enabled).toList();
-    return MockDatabase._(
-      sources: [
-        for (final source in sources) ...[
-          DatabaseSource(
-            id: source.id,
-            name: source.nameWithPath,
-            source: base64.encode(utf8.encode(await rootBundle.loadString(source.path))),
-          ),
-        ],
-      ],
-      mangas: [
-        for (final source in sources) ...[
-          for (final manga in source.mangas) manga.toInsertable(source.id),
-        ],
-      ],
-    );
-  } on FlutterError catch (_) {
-    final mockSource = MockSource._(name: 'Example Source', path: Assets.sourceExample, enabled: true, mangas: []);
-    final sourceCode = base64.encode(utf8.encode(await rootBundle.loadString(mockSource.path)));
+    index = await rootBundle.loadString('assets/sources/index.json');
+  } on FlutterError {
+    final mockSource = MockSource._(name: 'Example Source', source: Assets.sourceExample, enabled: true);
+    final sourceCode = base64.encode(utf8.encode(await rootBundle.loadString(mockSource.source)));
     final databaseSource = DatabaseSource(id: mockSource.id, name: mockSource.nameWithPath, source: sourceCode);
     // TODO 使用更通用的方式获取示例漫画数据
     final mockManga = MangaTableCompanion.insert(
@@ -130,8 +121,20 @@ Future<MockDatabase> getMockDatabase() async {
       favorite: const Value(true),
     );
     return MockDatabase._(sources: [databaseSource], mangas: [mockManga]);
-  } catch (e) {
-    // TODO 判断是否需要通过控制台日志提示可以进行本地模拟数据配置
-    return MockDatabase._(sources: [], mangas: []);
   }
+
+  final decoded = jsonDecode(index) as List<dynamic>;
+  final sources = decoded.map((e) => MockSource.fromJson(e as Map<String, dynamic>)).where((e) => e.enabled).toList();
+  return MockDatabase._(
+    sources: [
+      for (final entry in sources) ...[
+        DatabaseSource(
+          id: entry.id,
+          name: entry.nameWithPath,
+          source: base64.encode(utf8.encode(await rootBundle.loadString(entry.source))),
+        ),
+      ],
+    ],
+    mangas: [for (final entry in sources) ...await entry.loadMangas()],
+  );
 }

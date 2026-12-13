@@ -32,23 +32,23 @@ void main() {
     if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
   });
 
-  test('A fresh library follows index order even when the old book IDs are out of order', () async {
-    final index = _json();
-    final source = index.single as Map<String, dynamic>;
-    final manga = _mangaJson(index);
-    final container = await _seed(
-      index: [
-        {
-          ...source,
-          'name': 'Beta',
-          'mangas': [
-            {...manga, 'id': 90, 'title': 'Z'},
-            {...manga, 'id': 10, 'title': 'A', 'url': 'another-url'},
-          ],
-        },
-        {...source, 'name': 'alpha'},
+  test('A fresh library follows source and manga order across separate files', () async {
+    final manga = _mangaJson();
+    _mockIndex(
+      [
+        {..._source, 'name': 'Beta', 'mangas': 'assets/sources/beta.json'},
+        {..._source, 'name': 'Disabled', 'enabled': false, 'mangas': 'assets/sources/disabled.json'},
+        {..._source, 'name': 'alpha', 'mangas': 'assets/sources/alpha.json'},
       ],
+      files: {
+        'assets/sources/beta.json': [
+          {...manga, 'id': 90, 'title': 'Z'},
+          {...manga, 'id': 10, 'title': 'A', 'url': 'another-url'},
+        ],
+        'assets/sources/alpha.json': [manga],
+      },
     );
+    final container = await _openLibrary();
     final groups = await container.read(favoriteMangasGroupBySourceProvider.future);
     expect(groups.keys.map((source) => source.name.split('\n').first), ['Beta', 'alpha']);
     expect(groups.values.first.map((book) => book.title), ['Z', 'A']);
@@ -57,18 +57,29 @@ void main() {
     expect(groups.values.first.first.id, isNot(groups.values.last.single.id));
   });
 
+  test('The public example loads when the source index is absent', () async {
+    _mockIndex(null);
+    final database = await getMockDatabase();
+    expect(database.sources.single.name, 'Example Source\nassets/sources/example.dart');
+    expect(database.mangas.single.title.value, 'Example Manga');
+  });
+
+  test('A missing manga file is reported instead of loading the public example', () async {
+    _mockIndex([
+      {..._source, 'mangas': 'assets/sources/missing.json'},
+    ]);
+    await expectLater(getMockDatabase(), throwsFlutterError);
+  });
+
   test('Importing a search result reuses its ID, progress and download on subsequent opens', () async {
-    final index = _json();
-    final book = _mangaJson(index)
+    final book = _mangaJson()
       ..remove('description')
       ..['cover'] = '  index-cover  ';
     final entry = HttpSourceMangaDetails(url: book['url'], name: 'Search result', cover: 'cover', description: 'Synopsis', chapters: []);
     final checked = DateTime.utc(2026, 11, 15);
     final documents = await useTemporaryDocumentsDirectory();
     final file = File(p.join(documents.path, 'library.sqlite'));
-    _mockIndex([
-      {...index.single as Map<String, dynamic>, 'mangas': []},
-    ]);
+    _mockIndex([_source]);
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
     final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
     final int id;
@@ -84,7 +95,7 @@ void main() {
       await database.close();
     }
 
-    _mockIndex(index);
+    _mockManga(book);
     for (var i = 0; i < 2; i++) {
       final reopened = TsukuyomiDatabase.forTesting(NativeDatabase(file));
       final reader = ProviderContainer(overrides: [databaseProvider.overrideWithValue(reopened)]);
@@ -111,14 +122,12 @@ void main() {
   test('Index reimport trims title edges and finds a chapter downloaded after refresh', () async {
     const title = 'First\r\n/ Second?';
     const chapterTitle = 'Part:\t1 | 2';
-    final index = _json();
-    _mangaJson(index)['title'] = '\n$title \t';
-    _mockIndex(index);
+    _mockManga(_mangaJson()..['title'] = '\n$title \t');
 
     final documents = await useTemporaryDocumentsDirectory();
     final file = File(p.join(documents.path, 'library.sqlite'));
     final source = UpdateSourceFixture(
-      id: MockSource.fromJson(index.single).id,
+      id: MockSource.fromJson(_source).id,
       chapters: [HttpSourceChapter(url: 'chapter-url', name: '\t$chapterTitle\n', public: false)],
     );
     final database = TsukuyomiDatabase.forTesting(NativeDatabase(file));
@@ -488,7 +497,7 @@ void main() {
   });
 
   test('Mock parsing rejects unsupported tag types such as invalid_type', () {
-    final json = _mangaJson(_json());
+    final json = _mangaJson();
     json['tags'] = [
       {'type': 'invalid_type', 'name': 'Adventure'},
     ];
@@ -511,19 +520,25 @@ void main() {
 
 const _detailFields = ['status', 'description', 'authors', 'tags', 'languages'];
 
-List<dynamic> _json() => jsonDecode(File('test/fixtures/manga_index.json').readAsStringSync()) as List<dynamic>;
+const _source = {'enabled': true, 'name': 'Example Source', 'source': 'assets/sources/example.dart'};
 
-Map<String, dynamic> _mangaJson(List<dynamic> json) => (json.single['mangas'] as List<dynamic>).single as Map<String, dynamic>;
+Map<String, dynamic> _mangaJson() {
+  final mangas = jsonDecode(File('test/fixtures/example.json').readAsStringSync()) as List<dynamic>;
+  return mangas.single as Map<String, dynamic>;
+}
 
-Future<ProviderContainer> _seed({List<dynamic>? index, bool omitDetails = false}) async {
-  final json = index ?? _json();
+Future<ProviderContainer> _seed({bool omitDetails = false}) {
+  final manga = _mangaJson();
   if (omitDetails) {
-    final manga = _mangaJson(json);
     for (final key in _detailFields) {
       manga.remove(key);
     }
   }
-  _mockIndex(json);
+  _mockManga(manga);
+  return _openLibrary();
+}
+
+Future<ProviderContainer> _openLibrary() async {
   final database = TsukuyomiDatabase.forTesting(NativeDatabase.memory());
   final container = ProviderContainer(overrides: [databaseProvider.overrideWithValue(database)]);
   addTearDown(() async {
@@ -534,8 +549,23 @@ Future<ProviderContainer> _seed({List<dynamic>? index, bool omitDetails = false}
   return container;
 }
 
-void _mockIndex(List<dynamic> json) {
-  final assets = {'assets/sources/index.json': jsonEncode(json), 'assets/sources/example.dart': 'main() => null;'};
+void _mockManga(Map<String, dynamic> manga) {
+  const path = 'assets/sources/example.json';
+  final source = {..._source, 'mangas': path};
+  _mockIndex(
+    [source],
+    files: {
+      path: [manga],
+    },
+  );
+}
+
+void _mockIndex(List<dynamic>? index, {Map<String, List<dynamic>> files = const {}}) {
+  final assets = {
+    if (index != null) 'assets/sources/index.json': jsonEncode(index),
+    'assets/sources/example.dart': 'main() => null;',
+    for (final file in files.entries) file.key: jsonEncode(file.value),
+  };
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   rootBundle.clear();
   messenger.setMockMessageHandler('flutter/assets', (message) async {
