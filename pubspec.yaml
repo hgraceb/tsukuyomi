@@ -128,5 +128,6 @@ flutter:
 
   # 资源文件
   assets:
+    - assets/example/
     - assets/interpreter/
     - assets/sources/
