@@ -67,6 +67,20 @@ void main() {
     expect(manga.auto, isFalse);
   });
 
+  test('Missing both indexes skips the preset import', () async {
+    _mockIndex(null, includeExample: false);
+    final database = await getMockDatabase();
+    expect(database.sources, isEmpty);
+    expect(database.mangas, isEmpty);
+  });
+
+  test('An empty source index takes precedence over the public example', () async {
+    _mockIndex([]);
+    final database = await getMockDatabase();
+    expect(database.sources, isEmpty);
+    expect(database.mangas, isEmpty);
+  });
+
   for (final (field, file) in [('source', 'missing.dart'), ('mangas', 'missing.json')]) {
     test('A missing $field asset skips the import without loading the public example', () async {
       _mockIndex([
@@ -588,7 +602,7 @@ void _mockManga(Map<String, dynamic> manga) {
   );
 }
 
-void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}}) {
+void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}, bool includeExample = true}) {
   final assets = {
     if (index != null) 'assets/sources/index.json': jsonEncode(index),
     'assets/sources/example.dart': 'main() => null;',
@@ -598,7 +612,7 @@ void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}}) {
   rootBundle.clear();
   messenger.setMockMessageHandler('flutter/assets', (message) async {
     final key = utf8.decode(message!.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes));
-    if (key.startsWith('assets/example/')) return ByteData.sublistView(await File(key).readAsBytes());
+    if (includeExample && key.startsWith('assets/example/')) return ByteData.sublistView(await File(key).readAsBytes());
     final content = assets[key];
     return content == null ? null : ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
   });

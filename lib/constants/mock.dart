@@ -112,25 +112,27 @@ class MockManga {
 
 Future<MockDatabase> getMockDatabase() async {
   try {
-    return await _loadMockDatabase();
+    final index = await _loadIndex();
+    final decoded = jsonDecode(index) as List<dynamic>;
+    final sources = decoded.map((e) => MockSource.fromJson(e as Map<String, dynamic>)).where((e) => e.enabled).toList();
+    return MockDatabase._(
+      sources: [for (final entry in sources) await entry.loadSource()],
+      mangas: [for (final entry in sources) ...await entry.loadMangas()],
+    );
   } catch (error, stackTrace) {
     log('Failed to load mock database', error: error, stackTrace: stackTrace);
     return MockDatabase._(sources: [], mangas: []);
   }
 }
 
-Future<MockDatabase> _loadMockDatabase() async {
-  String index;
-  try {
-    index = await rootBundle.loadString(Assets.sourceIndex);
-  } on FlutterError {
-    index = await rootBundle.loadString(Assets.exampleIndex);
+Future<String> _loadIndex() async {
+  for (final path in const [Assets.sourceIndex, Assets.exampleIndex]) {
+    try {
+      return await rootBundle.loadString(path);
+    } on FlutterError {
+      continue;
+    }
   }
-
-  final decoded = jsonDecode(index) as List<dynamic>;
-  final sources = decoded.map((e) => MockSource.fromJson(e as Map<String, dynamic>)).where((e) => e.enabled).toList();
-  return MockDatabase._(
-    sources: [for (final entry in sources) await entry.loadSource()],
-    mangas: [for (final entry in sources) ...await entry.loadMangas()],
-  );
+  log('Failed to load ${Assets.sourceIndex} and ${Assets.exampleIndex}');
+  return '[]';
 }
