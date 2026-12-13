@@ -225,6 +225,23 @@ color: manga.favorite ? colors.secondary : null,
 tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
 ```
 
+### 组件目录
+
+- 与应用强关联的公共组件和配套文件放在 `lib/core/widgets/`，通用组件按功能放在 `lib/widgets/` 的对应子目录，如：
+
+```dart
+// Bad
+// lib/widgets/widgets.dart
+export 'icon/tsukuyomi_logo.dart';
+
+// Good
+// lib/core/core.dart
+export 'widgets/tsukuyomi_logo.dart';
+
+// lib/widgets/widgets.dart
+export 'icon/icon_path.dart';
+```
+
 ### 项目依赖
 
 - 在 `pubspec.yaml` 中新增依赖时，参考相邻依赖的注释，用简短的中文说明核心功能，避免限定具体页面或使用场景，如：

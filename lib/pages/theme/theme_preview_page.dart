@@ -4,7 +4,6 @@ import 'package:sliver_tools/sliver_tools.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/providers/providers.dart';
-import 'package:tsukuyomi/widgets/widgets.dart';
 
 /// 主题预览页面
 class ThemePreviewPage extends ConsumerStatefulWidget {

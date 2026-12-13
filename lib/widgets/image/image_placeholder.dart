@@ -3,7 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:tsukuyomi/widgets/icon/tsukuyomi_logo.dart';
+import 'package:tsukuyomi/core/core.dart';
 
 /// 图片加载和失败时的占位图标
 class ImagePlaceholder extends StatefulWidget {
@@ -17,8 +17,6 @@ class ImagePlaceholder extends StatefulWidget {
 }
 
 class _ImagePlaceholderState extends State<ImagePlaceholder> {
-  static const _duration = Duration(milliseconds: 300);
-
   Timer? _delay;
 
   @override
@@ -63,7 +61,7 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : _duration;
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
     final icon = TweenAnimationBuilder<double>(
       tween: Tween(end: widget.failed ? 1.0 : 0.0),
       duration: duration,

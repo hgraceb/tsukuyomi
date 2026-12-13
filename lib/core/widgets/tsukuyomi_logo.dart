@@ -1,7 +1,5 @@
 import 'package:flutter/widgets.dart';
-
-import 'icon.dart';
-import 'icon_path.dart';
+import 'package:tsukuyomi/widgets/widgets.dart';
 
 part 'tsukuyomi_logo_data.dart';
 
