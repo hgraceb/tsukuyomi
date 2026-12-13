@@ -4,7 +4,7 @@ class Assets {
   static const interpreterExample = 'assets/interpreter/example.dart';
 
   /// 漫画源配置索引文件路径
-  static const sourceIndex = 'assets/sources/index.json';
+  static const sourcesIndex = 'assets/sources/index.json';
 
   /// 漫画源示例索引文件路径
   static const exampleIndex = 'assets/example/index.json';

@@ -126,13 +126,13 @@ Future<MockDatabase> getMockDatabase() async {
 }
 
 Future<String> _loadIndex() async {
-  for (final path in const [Assets.sourceIndex, Assets.exampleIndex]) {
+  for (final path in const [Assets.sourcesIndex, Assets.exampleIndex]) {
     try {
       return await rootBundle.loadString(path);
     } on FlutterError {
       continue;
     }
   }
-  log('Failed to load ${Assets.sourceIndex} and ${Assets.exampleIndex}');
+  log('Failed to load ${Assets.sourcesIndex} and ${Assets.exampleIndex}');
   return '[]';
 }
