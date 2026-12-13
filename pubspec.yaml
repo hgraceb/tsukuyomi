@@ -131,3 +131,6 @@ flutter:
     - assets/example/
     - assets/interpreter/
     - assets/sources/
+    - assets/sources/adult/
+    - assets/sources/clean/
+    - assets/sources/mixed/

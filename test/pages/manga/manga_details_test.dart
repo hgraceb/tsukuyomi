@@ -36,16 +36,23 @@ void main() {
     final manga = _mangaJson();
     _mockIndex(
       [
-        {..._source, 'name': 'Beta', 'mangas': 'assets/sources/beta.json'},
-        {..._source, 'name': 'Disabled', 'mangas': 'assets/sources/disabled.json', 'enabled': false},
-        {..._source, 'name': 'alpha', 'mangas': 'assets/sources/alpha.json'},
+        {'name': 'Beta', 'source': 'assets/sources/mixed/beta.dart', 'mangas': 'assets/sources/mixed/beta.json', 'enabled': true},
+        {
+          'name': 'Disabled',
+          'source': 'assets/sources/adult/disabled.dart',
+          'mangas': 'assets/sources/adult/disabled.json',
+          'enabled': false,
+        },
+        {'name': 'alpha', 'source': 'assets/sources/clean/alpha.dart', 'mangas': 'assets/sources/clean/alpha.json', 'enabled': true},
       ],
       files: {
-        'assets/sources/beta.json': jsonEncode([
+        'assets/sources/mixed/beta.dart': 'main() => null;',
+        'assets/sources/mixed/beta.json': jsonEncode([
           {...manga, 'id': 90, 'title': 'Z'},
           {...manga, 'id': 10, 'title': 'A', 'url': 'another-url'},
         ]),
-        'assets/sources/alpha.json': jsonEncode([manga]),
+        'assets/sources/clean/alpha.dart': 'main() => null;',
+        'assets/sources/clean/alpha.json': jsonEncode([manga]),
       },
     );
     final container = await _openLibrary();
@@ -61,7 +68,7 @@ void main() {
     _mockIndex(null);
     final container = await _openLibrary();
     final groups = await container.read(favoriteMangasGroupBySourceProvider.future);
-    expect(groups.keys.single.name, 'Example Source\nassets/sources/example.dart');
+    expect(groups.keys.single.name, 'Example Source\nassets/example/example.dart');
     final manga = groups.values.single.single;
     expect(manga.title, 'Example Manga');
     expect(manga.auto, isFalse);
@@ -84,7 +91,7 @@ void main() {
   for (final (field, file) in [('source', 'missing.dart'), ('mangas', 'missing.json')]) {
     test('A missing $field asset skips the import without loading the public example', () async {
       _mockIndex([
-        {..._source, field: 'assets/sources/$file'},
+        {..._source, field: 'assets/sources/clean/$file'},
       ]);
       final database = await getMockDatabase();
       expect(database.sources, isEmpty);
@@ -107,7 +114,7 @@ void main() {
 
     _mockManga(_mangaJson());
     final original = await readManga();
-    const path = 'assets/sources/example.json';
+    const path = 'assets/sources/clean/sample.json';
     final source = {..._source, 'mangas': path};
     _mockIndex([source], files: {path: '[{'});
     expect(await readManga(), original);
@@ -562,7 +569,7 @@ void main() {
 
 const _detailFields = ['status', 'description', 'authors', 'tags', 'languages'];
 
-const _source = {'name': 'Example Source', 'source': 'assets/sources/example.dart', 'enabled': true};
+const _source = {'name': 'Example Source', 'source': 'assets/sources/clean/sample.dart', 'enabled': true};
 
 Map<String, dynamic> _mangaJson() {
   final mangas = jsonDecode(File('test/fixtures/example.json').readAsStringSync()) as List<dynamic>;
@@ -592,7 +599,7 @@ Future<ProviderContainer> _openLibrary() async {
 }
 
 void _mockManga(Map<String, dynamic> manga) {
-  const path = 'assets/sources/example.json';
+  const path = 'assets/sources/clean/sample.json';
   final source = {..._source, 'mangas': path};
   _mockIndex(
     [source],
@@ -605,7 +612,7 @@ void _mockManga(Map<String, dynamic> manga) {
 void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}, bool includeExample = true}) {
   final assets = {
     if (index != null) 'assets/sources/index.json': jsonEncode(index),
-    'assets/sources/example.dart': 'main() => null;',
+    'assets/sources/clean/sample.dart': 'main() => null;',
     ...files,
   };
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -614,9 +621,7 @@ void _mockIndex(List<dynamic>? index, {Map<String, String> files = const {}, boo
     final key = utf8.decode(message!.buffer.asUint8List(message.offsetInBytes, message.lengthInBytes));
     final content = assets[key];
     if (content != null) return ByteData.sublistView(Uint8List.fromList(utf8.encode(content)));
-    if (includeExample && (key == 'assets/example/index.json' || key == 'assets/sources/example.json')) {
-      return ByteData.sublistView(await File(key).readAsBytes());
-    }
+    if (includeExample && key.startsWith('assets/example/')) return ByteData.sublistView(await File(key).readAsBytes());
     return null;
   });
   addTearDown(() {

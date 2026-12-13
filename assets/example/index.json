@@ -1,8 +1,8 @@
 [
   {
     "name": "Example Source",
-    "source": "assets/sources/example.dart",
-    "mangas": "assets/sources/example.json",
+    "source": "assets/example/example.dart",
+    "mangas": "assets/example/example.json",
     "enabled": true
   }
 ]
