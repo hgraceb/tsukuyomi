@@ -61,13 +61,10 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
-    final icon = TweenAnimationBuilder<double>(
-      tween: Tween(end: widget.failed ? 1.0 : 0.0),
-      duration: duration,
-      builder: _buildIcon,
-    );
     final visible = _delay == null;
+    final tween = Tween(end: widget.failed ? 1.0 : 0.0);
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
+    final icon = TweenAnimationBuilder<double>(tween: tween, duration: duration, builder: _buildIcon);
     return AnimatedOpacity(duration: duration, opacity: visible ? 1.0 : 0.0, child: visible ? icon : null);
   }
 }
