@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,12 +57,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widgetList<Tab>(find.byType(Tab)).map((tab) => tab.text), ['A', 'B', 'C', '4']);
-    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage).first).httpHeaders, isEmpty);
+    expect(coverProviders(tester).first.headers, isEmpty);
     await tester.tap(find.text('B'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(MangaCover, 'manga-title-22').hitTestable(), findsOneWidget);
-    final image = find.byWidgetPredicate((widget) => widget is CachedNetworkImage && widget.imageUrl == cover);
-    expect(tester.widget<CachedNetworkImage>(image).httpHeaders, {'Referer': 'https://books.example:8443'});
+    final image = coverProviders(tester).firstWhere((image) => image.url == cover);
+    expect(image.headers, {'Referer': 'https://books.example:8443'});
     expect(sourceLoads, 0);
     await tester.tap(find.text('C'));
     await tester.pumpAndSettle();

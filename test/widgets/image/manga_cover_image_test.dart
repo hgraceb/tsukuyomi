@@ -41,14 +41,43 @@ void main() {
         ],
       ),
     );
-    final images = find.byType(CachedNetworkImage);
-    expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [264, 264]);
+    expect(coverImages(tester).map((image) => image.width), [264, 264]);
     expect(requests, [cover]);
 
     tester.view.devicePixelRatio = 2.0;
     await tester.pumpAndSettle();
-    expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [352, 352]);
+    expect(coverImages(tester).map((image) => image.width), [352, 352]);
   });
+
+  for (final delay in [100, 500]) {
+    testWidgets('A cover loaded in ${delay}ms only fades out a visible logo', (tester) async {
+      final width = (kDefaultMaxCoverWidth * tester.view.devicePixelRatio).round();
+      final provider = ResizeImage(const CachedNetworkImageProvider(cover), width: width);
+      final key = await provider.obtainKey(ImageConfiguration.empty);
+      final frame = Completer<ImageInfo>.sync();
+      imageCache.putIfAbsent(key, () => OneFrameImageStreamCompleter(frame.future));
+      addTearDown(() => imageCache.evict(key));
+      final image = await tester.runAsync(() => createTestImage());
+
+      await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+      for (var elapsed = 0; elapsed < delay; elapsed += 100) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      frame.complete(ImageInfo(image: image!));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final logo = find.byType(TsukuyomiLogo);
+      if (delay < 200) {
+        expect(logo, findsNothing);
+      } else {
+        final fade = find.ancestor(of: logo, matching: find.byType(FadeTransition));
+        expect(tester.widget<FadeTransition>(fade.first).opacity.value, closeTo(0.5, 0.01));
+      }
+      await tester.pumpAndSettle();
+      expect(logo, findsNothing);
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+    });
+  }
 
   testWidgets('A slow cover morphs into retry on failure and back into the logo on retry', (tester) async {
     final pending = StreamController<FileResponse>.broadcast();

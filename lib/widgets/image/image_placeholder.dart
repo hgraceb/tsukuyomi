@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tsukuyomi/core/core.dart';
 
+enum ImageLoadStatus { loading, loaded, failed }
+
 /// 图片加载和失败时的占位图标
 class ImagePlaceholder extends StatefulWidget {
-  const ImagePlaceholder({super.key, this.failed = false, this.logoSize = 32.0});
+  const ImagePlaceholder({super.key, required this.status, this.logoSize = 32.0});
 
-  /// 图片是否加载失败
-  final bool failed;
+  /// 图片加载状态
+  final ImageLoadStatus status;
 
   /// 加载图标尺寸
   final double logoSize;
@@ -22,22 +24,24 @@ class ImagePlaceholder extends StatefulWidget {
 class _ImagePlaceholderState extends State<ImagePlaceholder> {
   Timer? _delay;
 
+  void _delayLogo() {
+    // 快速命中缓存时无需启动流光动画
+    _delay = Timer(const Duration(milliseconds: 200), () => setState(() => _delay = null));
+  }
+
   @override
   void initState() {
     super.initState();
-    // 快速命中缓存时无需启动流光动画
-    if (!widget.failed) {
-      _delay = Timer(const Duration(milliseconds: 200), () => setState(() => _delay = null));
-    }
+    if (widget.status == ImageLoadStatus.loading) _delayLogo();
   }
 
   @override
   void didUpdateWidget(ImagePlaceholder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.failed) {
-      _delay?.cancel();
-      _delay = null;
-    }
+    if (widget.status == oldWidget.status) return;
+    _delay?.cancel();
+    _delay = null;
+    if (oldWidget.status == ImageLoadStatus.loaded && widget.status == ImageLoadStatus.loading) _delayLogo();
   }
 
   @override
@@ -64,10 +68,10 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
 
   @override
   Widget build(BuildContext context) {
-    final visible = _delay == null;
-    final tween = Tween(end: widget.failed ? 1.0 : 0.0);
+    final visible = _delay == null && widget.status != ImageLoadStatus.loaded;
+    final tween = Tween(end: widget.status == ImageLoadStatus.failed ? 1.0 : 0.0);
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
     final icon = TweenAnimationBuilder<double>(tween: tween, duration: duration, builder: _buildIcon);
-    return AnimatedOpacity(duration: duration, opacity: visible ? 1.0 : 0.0, child: visible ? icon : null);
+    return AnimatedSwitcher(duration: duration, child: visible ? icon : null);
   }
 }

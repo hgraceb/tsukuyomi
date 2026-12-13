@@ -24,15 +24,31 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   // 重试时重建图片，保留占位图标的动画进度
   Key _placeholderKey = GlobalKey();
 
-  Key? _imageKey;
+  int _attempt = 0;
 
-  void _retry() => setState(() => _imageKey = UniqueKey());
+  void _retry() => setState(() => _attempt++);
+
+  Widget _buildFrame(BuildContext context, Widget image, int? frame, bool synchronous) {
+    if (synchronous) return image;
+    final loaded = frame != null;
+    final status = loaded ? ImageLoadStatus.loaded : ImageLoadStatus.loading;
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 500);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        AnimatedOpacity(opacity: loaded ? 1.0 : 0.0, duration: duration, curve: Curves.easeIn, child: image),
+        Center(
+          child: ImagePlaceholder(key: _placeholderKey, status: status),
+        ),
+      ],
+    );
+  }
 
   Widget _buildRetryButton(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
     return IconButton(
       tooltip: l10n.retry,
-      icon: ImagePlaceholder(key: _placeholderKey, failed: true),
+      icon: ImagePlaceholder(key: _placeholderKey, status: ImageLoadStatus.failed),
       onPressed: _retry,
     );
   }
@@ -46,15 +62,15 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   @override
   Widget build(BuildContext context) {
     if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
-    return CachedNetworkImage(
-      key: _imageKey,
-      imageUrl: widget.cover,
-      httpHeaders: {if (widget.url.httpOrigin case final origin?) 'Referer': origin},
-      memCacheWidth: (kDefaultMaxCoverWidth * MediaQuery.devicePixelRatioOf(context)).round(),
+    final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
+    final image = ResizeImage(provider, width: (kDefaultMaxCoverWidth * MediaQuery.devicePixelRatioOf(context)).round());
+    return Image(
+      key: ValueKey((image, _attempt)),
       fit: BoxFit.cover,
-      fadeOutDuration: Duration.zero,
-      placeholder: (_, _) => Center(child: ImagePlaceholder(key: _placeholderKey)),
-      errorWidget: (context, _, _) => Center(child: _buildRetryButton(context)),
+      image: image,
+      filterQuality: FilterQuality.low,
+      frameBuilder: _buildFrame,
+      errorBuilder: (context, _, _) => Center(child: _buildRetryButton(context)),
     );
   }
 }
