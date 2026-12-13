@@ -49,13 +49,8 @@ void main() {
     expect(tester.widgetList<CachedNetworkImage>(images).map((image) => image.memCacheWidth), [352, 352]);
   });
 
-  testWidgets('A slow cover cross-fades the logo into retry and a missing cover skips the request', (tester) async {
-    double opacityOf(Finder target) {
-      final fades = find.ancestor(of: target, matching: find.byType(FadeTransition));
-      return tester.widgetList<FadeTransition>(fades).fold(1.0, (opacity, fade) => opacity * fade.opacity.value);
-    }
-
-    final pending = StreamController<FileResponse>();
+  testWidgets('A slow cover morphs into retry on failure and back into the logo on retry', (tester) async {
+    final pending = StreamController<FileResponse>.broadcast();
     final requests = mockCoverRequests(response: pending.stream);
     await showCovers(
       tester,
@@ -70,28 +65,41 @@ void main() {
     expect(find.byIcon(Icons.image_outlined), findsOneWidget);
 
     final logo = find.byType(TsukuyomiLogo);
+    final retry = find.byIcon(Icons.refresh_rounded);
     await tester.pump(const Duration(milliseconds: 199));
     expect(logo, findsNothing);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(find.byType(Shimmer), findsOneWidget);
-    await tester.pump(Duration.zero);
+    final shimmer = tester.state(find.byType(Shimmer));
     await tester.pump(const Duration(milliseconds: 300));
+    final colors = Theme.of(tester.element(logo)).colorScheme;
     expect(tester.getSize(logo), const Size.square(32.0));
-    expect(tester.widget<TsukuyomiLogo>(logo).color, Theme.of(tester.element(logo)).colorScheme.primary);
+    expect(tester.widget<TsukuyomiLogo>(logo).color, colors.primary);
 
     pending.addError(StateError('Offline'));
-    await pending.close();
-    await tester.pump(Duration.zero);
-    expect(logo, findsOneWidget);
-    expect(opacityOf(logo), 1.0);
-    final retry = find.byIcon(Icons.refresh_rounded);
-    expect(opacityOf(retry), 0.0);
-    await tester.pump(const Duration(milliseconds: 250));
-    final progress = Curves.easeIn.transform(0.5);
-    expect(opacityOf(logo), closeTo(1.0 - progress, 0.01));
-    expect(opacityOf(retry), closeTo(progress, 0.01));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(tester.state(find.byType(Shimmer)), same(shimmer));
+    expect(retry, findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    final progress = Curves.easeInOutCubic.transform(0.5);
+    final halfway = tester.getSize(logo);
+    expect(halfway.width, closeTo(32.0 - 8.0 * progress, 0.01));
+    expect(tester.widget<TsukuyomiLogo>(logo).color, Color.lerp(colors.primary, colors.onSurfaceVariant, progress));
+    await tester.pump(const Duration(milliseconds: 150));
     expect(logo, findsNothing);
+    expect(retry, findsOneWidget);
+
+    await tester.tap(retry);
+    await tester.pump();
+    expect(requests, [cover, cover]);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getSize(logo), halfway);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getSize(logo), const Size.square(32.0));
+    expect(retry, findsNothing);
+
+    pending.addError(StateError('Still offline'));
+    await pending.close();
+    await tester.pumpAndSettle();
     expect(retry, findsOneWidget);
   });
 
@@ -106,6 +114,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 75));
     expect(find.byType(TsukuyomiLogo), findsNothing);
     expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Replacing a failed cover starts a new loading delay instead of reversing the retry icon', (tester) async {
+    mockCoverRequests();
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    final pending = StreamController<FileResponse>();
+    mockCoverRequests(response: pending.stream);
+    await showCovers(tester, const MangaCoverImage(cover: 'https://example.test/other.jpg', url: url));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+    expect(find.byType(TsukuyomiLogo), findsNothing);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(TsukuyomiLogo), findsOneWidget);
+
+    pending.addError(StateError('Offline'));
+    await pending.close();
     await tester.pumpAndSettle();
   });
 
