@@ -64,14 +64,16 @@ void main() {
     expect(database.mangas.single.title.value, 'Example Manga');
   });
 
-  test('A missing manga file skips the import without loading the public example', () async {
-    _mockIndex([
-      {..._source, 'mangas': 'assets/sources/missing.json'},
-    ]);
-    final database = await getMockDatabase();
-    expect(database.sources, isEmpty);
-    expect(database.mangas, isEmpty);
-  });
+  for (final (field, file) in [('source', 'missing.dart'), ('mangas', 'missing.json')]) {
+    test('A missing $field asset skips the import without loading the public example', () async {
+      _mockIndex([
+        {..._source, field: 'assets/sources/$file'},
+      ]);
+      final database = await getMockDatabase();
+      expect(database.sources, isEmpty);
+      expect(database.mangas, isEmpty);
+    });
+  }
 
   test('An existing library stays readable when a manga file contains invalid JSON', () async {
     final documents = await useTemporaryDocumentsDirectory();
