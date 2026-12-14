@@ -66,12 +66,17 @@ class _ImagePlaceholderState extends State<ImagePlaceholder> {
     );
   }
 
+  Widget _buildTransition(Widget child, Animation<double> animation) {
+    // 让 AnimatedSwitcher 按轮次分配 Key，避免连续淡出时重复使用 ValueKey(null)
+    return FadeTransition(opacity: animation, child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     final visible = _delay == null && widget.status != ImageLoadStatus.loaded;
     final tween = Tween(end: widget.status == ImageLoadStatus.failed ? 1.0 : 0.0);
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
     final icon = TweenAnimationBuilder<double>(tween: tween, duration: duration, builder: _buildIcon);
-    return AnimatedSwitcher(duration: duration, child: visible ? icon : null);
+    return AnimatedSwitcher(duration: duration, transitionBuilder: _buildTransition, child: visible ? icon : null);
   }
 }

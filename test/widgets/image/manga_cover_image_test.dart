@@ -79,6 +79,28 @@ void main() {
     });
   }
 
+  testWidgets('A cover can finish loading again while the previous logo is fading out', (tester) async {
+    const loading = ImagePlaceholder(status: ImageLoadStatus.loading);
+    const loaded = ImagePlaceholder(status: ImageLoadStatus.loaded);
+    final logo = find.byType(TsukuyomiLogo);
+
+    await showCovers(tester, loading);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(logo, findsOneWidget);
+    await showCovers(tester, loaded);
+
+    // 上一轮淡出结束前再次加载并显示封面
+    await tester.pump(const Duration(milliseconds: 30));
+    await showCovers(tester, loading);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 30));
+    await showCovers(tester, loaded);
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(logo, findsNothing);
+  });
+
   testWidgets('Retry waits for the failed cover file to be removed before requesting it again', (tester) async {
     final removed = Completer<void>();
     final requests = mockCoverRequests(
