@@ -79,6 +79,47 @@ void main() {
     });
   }
 
+  testWidgets('Retry waits for the failed cover file to be removed before requesting it again', (tester) async {
+    final removed = Completer<void>();
+    final requests = mockCoverRequests(
+      onRemove: (key) {
+        expect(key, cover);
+        return removed.future;
+      },
+    );
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pump();
+    expect(requests, [cover]);
+
+    removed.complete();
+    await tester.pumpAndSettle();
+    expect(requests, [cover, cover]);
+  });
+
+  testWidgets('Retry discards a resized cover whose refresh failed after the first frame', (tester) async {
+    final requests = mockCoverRequests();
+    final width = (kDefaultMaxCoverWidth * tester.view.devicePixelRatio).round();
+    final provider = ResizeImage(const CachedNetworkImageProvider(cover), width: width);
+    final key = await provider.obtainKey(ImageConfiguration.empty);
+    final image = await tester.runAsync(() => createTestImage());
+    final stream = OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image!)));
+    imageCache.putIfAbsent(key, () => stream);
+    addTearDown(() => imageCache.evict(key));
+
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+    stream.reportError(exception: StateError('Refresh failed'));
+    await tester.pumpAndSettle();
+    expect(requests, isEmpty);
+
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pumpAndSettle();
+    expect(requests, [cover]);
+  });
+
   testWidgets('A slow cover morphs into retry on failure and back into the logo on retry', (tester) async {
     final pending = StreamController<FileResponse>.broadcast();
     final requests = mockCoverRequests(response: pending.stream);

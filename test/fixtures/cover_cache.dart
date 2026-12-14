@@ -14,19 +14,23 @@ Iterable<CachedNetworkImageProvider> coverProviders(WidgetTester tester) {
 }
 
 /// 离线模拟封面加载并记录请求地址
-List<String> mockCoverRequests({Stream<FileResponse>? response}) {
+List<String> mockCoverRequests({Stream<FileResponse>? response, Future<void> Function(String)? onRemove}) {
   final previous = CachedNetworkImageProvider.defaultCacheManager;
-  final cache = _CoverCache(response);
+  final cache = _CoverCache(response, onRemove);
   CachedNetworkImageProvider.defaultCacheManager = cache;
   addTearDown(() => CachedNetworkImageProvider.defaultCacheManager = previous);
   return cache.requests;
 }
 
 class _CoverCache extends Fake implements BaseCacheManager {
-  _CoverCache(this.response);
+  _CoverCache(this.response, this.onRemove);
 
   final Stream<FileResponse>? response;
+  final Future<void> Function(String)? onRemove;
   final requests = <String>[];
+
+  @override
+  Future<void> removeFile(String key) async => onRemove?.call(key);
 
   @override
   Stream<FileResponse> getFileStream(String url, {String? key, Map<String, String>? headers, bool withProgress = false}) {

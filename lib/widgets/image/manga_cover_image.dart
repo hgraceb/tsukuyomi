@@ -10,10 +10,10 @@ import 'manga_cover.dart';
 class MangaCoverImage extends StatefulWidget {
   const MangaCoverImage({super.key, required this.cover, required this.url});
 
-  /// 封面地址
+  /// 漫画封面地址
   final String cover;
 
-  /// 作品地址
+  /// 漫画作品地址
   final String url;
 
   @override
@@ -26,7 +26,16 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
 
   int _attempt = 0;
 
-  void _retry() => setState(() => _attempt++);
+  Future<void> _retry(BuildContext context, ResizeImage image) async {
+    // 文件缓存按地址保存，内存缓存还区分解码尺寸
+    try {
+      await CachedNetworkImageProvider.defaultCacheManager.removeFile(widget.cover);
+    } catch (error) {
+      debugPrint(error.toString());
+    }
+    await image.evict();
+    if (context.mounted) setState(() => _attempt++);
+  }
 
   Widget _buildFrame(BuildContext context, Widget image, int? frame, bool synchronous) {
     if (synchronous) return image;
@@ -44,12 +53,12 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
     );
   }
 
-  Widget _buildRetryButton(BuildContext context) {
+  Widget _buildRetryButton(BuildContext context, ResizeImage image) {
     final l10n = TsukuyomiLocalizations.of(context)!;
     return IconButton(
       tooltip: l10n.retry,
       icon: ImagePlaceholder(key: _placeholderKey, status: ImageLoadStatus.failed),
-      onPressed: _retry,
+      onPressed: () => _retry(context, image),
     );
   }
 
@@ -70,7 +79,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       image: image,
       filterQuality: FilterQuality.low,
       frameBuilder: _buildFrame,
-      errorBuilder: (context, _, _) => Center(child: _buildRetryButton(context)),
+      errorBuilder: (context, _, _) => Center(child: _buildRetryButton(context, image)),
     );
   }
 }
