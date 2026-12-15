@@ -18,6 +18,16 @@
 结合参考应用的实际处理方式，拒绝评审结果中的过滤建议，封面请求直接使用作品网址的源地址作为 Referer，重定向交给 HTTP 客户端
 ```
 
+- 即使评审指出的问题可以复现，也应结合触发频率和严重程度，权衡修复成本及对常用场景的影响，收益较低时可以不处理，如：
+
+```markdown
+// Bad
+为了避免大字号下点击书名时误触重试按钮，调整所有封面的图标位置
+
+// Good
+误触后仍可点击封面进入详情，调整图标位置却会影响常用字号下的显示，因此保留原有布局
+```
+
 ### 图源数据
 
 - 主工程不使用任何真实图源的名称、网址、信息和样本，只放在 `packages/tsukuyomi_sources/`，复现问题只保留触发条件，如：
@@ -225,6 +235,37 @@ color: manga.favorite ? colors.secondary : null,
 tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
 ```
 
+### 组件目录
+
+- 与应用强关联的公共组件和配套文件放在 `lib/core/widgets/`，通用组件按功能放在 `lib/widgets/` 的对应子目录，如：
+
+```dart
+// Bad
+// lib/widgets/widgets.dart
+export 'icon/tsukuyomi_logo.dart';
+
+// Good
+// lib/core/core.dart
+export 'widgets/tsukuyomi_logo.dart';
+
+// lib/widgets/widgets.dart
+export 'icon/icon_path.dart';
+```
+
+### 项目依赖
+
+- 在 `pubspec.yaml` 中新增依赖时，参考相邻依赖的注释，用简短的中文说明核心功能，避免限定具体页面或使用场景，如：
+
+```yaml
+# Bad
+# 封面加载流光
+shimmer: 3.0.0
+
+# Good
+# 流光动画
+shimmer: 3.0.0
+```
+
 ### 页面控制
 
 - Controller 内部使用的计数器和缓存可以放在私有实例字段中，页面需要展示的数据优先通过 `state` 发布和订阅，如：
@@ -302,6 +343,18 @@ List<DartDeclaration> get $mangaDetails {
 ```
 
 ### 文档注释
+
+- 为通用组件、字段和常量写注释时，用简短的中文说明核心功能，避免限定具体页面或调用场景，如：
+
+```dart
+// Bad
+/// 书架封面的最大宽度，搜索封面也按此宽度解码
+const double kDefaultMaxCoverWidth = 176.0;
+
+// Good
+/// 漫画封面默认最大逻辑像素宽度
+const double kDefaultMaxCoverWidth = 176.0;
+```
 
 - 文档注释只写一行简短说明，优先遵循代码即文档的风格，尽量不分段或者补充示例，也不把长说明压成一行，如：
 

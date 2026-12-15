@@ -1,9 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/database/database.dart';
-import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_patch/material.dart';
@@ -120,7 +118,7 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
                 mainAxisSpacing: 12.0,
                 crossAxisSpacing: 12.0,
                 childAspectRatio: 2 / 3,
-                maxCrossAxisExtent: 176.0,
+                maxCrossAxisExtent: kDefaultMaxCoverWidth,
               ),
               delegate: SliverChildBuilderDelegate(
                 childCount: widget.mangas.length,
@@ -129,13 +127,7 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
                   return MangaCover(
                     title: manga.title,
                     onTap: () => context.pushNamed(TsukuyomiRouter.manga.name, params: {'mangaId': '${manga.id}'}),
-                    // TODO 添加加载动画
-                    image: CachedNetworkImage(
-                      fit: BoxFit.cover,
-                      imageUrl: manga.cover,
-                      httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
-                      errorWidget: (_, _, _) => const ErrorImageWidget(),
-                    ),
+                    image: MangaCoverImage(cover: manga.cover, url: manga.url),
                   );
                 },
               ),

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +13,13 @@ import 'package:tsukuyomi/providers/platform/platform_metadata_provider.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
+import '../../fixtures/cover_cache.dart';
+
 void main() {
   const installed = DatabaseSource(id: 1, name: 'Example', source: '');
 
   Future<void> search(WidgetTester tester, _SearchSource source, {Stream<List<DatabaseManga>>? favorites}) async {
+    mockCoverRequests();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -48,13 +50,13 @@ void main() {
     await search(tester, _SearchSource(installed.id, mangas: [manga]));
     expect(find.text(title), findsOneWidget);
     expect(manga.name, title);
-    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).imageUrl, cover);
+    expect(coverProviders(tester).single.url, cover);
   });
 
   testWidgets('Search covers send only the origin of the manga URL', (tester) async {
     final manga = HttpSourceManga(url: 'https://books.example/manga', name: 'Example', cover: 'http://cdn.example/cover');
     await search(tester, _SearchSource(installed.id, mangas: [manga]));
-    expect(tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage)).httpHeaders, {'Referer': 'https://books.example'});
+    expect(coverProviders(tester).single.headers, {'Referer': 'https://books.example'});
   });
 
   testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
