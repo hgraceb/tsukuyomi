@@ -26,14 +26,12 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
 
   int _attempt = 0;
 
-  Future<void> _retry(BuildContext context, ResizeImage image) async {
-    // 文件缓存按地址保存，内存缓存还区分解码尺寸
+  Future<void> _retry(BuildContext context) async {
     try {
       await CachedNetworkImageProvider.defaultCacheManager.removeFile(widget.cover);
     } catch (error) {
       debugPrint(error.toString());
     }
-    await image.evict();
     if (context.mounted) setState(() => _attempt++);
   }
 
@@ -50,15 +48,6 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
           child: ImagePlaceholder(key: _placeholderKey, status: status),
         ),
       ],
-    );
-  }
-
-  Widget _buildRetryButton(BuildContext context, ResizeImage image) {
-    final l10n = TsukuyomiLocalizations.of(context)!;
-    return IconButton(
-      tooltip: l10n.retry,
-      icon: ImagePlaceholder(key: _placeholderKey, status: ImageLoadStatus.failed),
-      onPressed: () => _retry(context, image),
     );
   }
 
@@ -79,7 +68,41 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       image: image,
       filterQuality: FilterQuality.low,
       frameBuilder: _buildFrame,
-      errorBuilder: (context, _, _) => Center(child: _buildRetryButton(context, image)),
+      errorBuilder: (context, _, _) => Center(
+        child: _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context)),
+      ),
+    );
+  }
+}
+
+class _CoverRetryButton extends StatefulWidget {
+  const _CoverRetryButton({required this.image, required this.placeholderKey, required this.onPressed});
+
+  final ResizeImage image;
+
+  final Key placeholderKey;
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_CoverRetryButton> createState() => _CoverRetryButtonState();
+}
+
+class _CoverRetryButtonState extends State<_CoverRetryButton> {
+  @override
+  void initState() {
+    super.initState();
+    // 仅在首次显示重试按钮时清除缩放缓存，避免重建时误删其他卡片的新图
+    widget.image.evict();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    return IconButton(
+      tooltip: l10n.retry,
+      icon: ImagePlaceholder(key: widget.placeholderKey, status: ImageLoadStatus.failed),
+      onPressed: widget.onPressed,
     );
   }
 }

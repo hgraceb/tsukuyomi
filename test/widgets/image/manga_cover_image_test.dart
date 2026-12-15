@@ -27,6 +27,22 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
+  Future<ScrollController> showCoverList(WidgetTester tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await showCovers(
+      tester,
+      ListView.builder(
+        controller: scroll,
+        itemExtent: 152.0,
+        itemCount: 20,
+        itemBuilder: (_, index) => index == 0 ? const MangaCoverImage(cover: cover, url: url) : const SizedBox.shrink(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return scroll;
+  }
+
   testWidgets('Different card sizes share a cover decode width that follows the display pixel ratio', (tester) async {
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -120,8 +136,7 @@ void main() {
     expect(requests, [cover, cover]);
   });
 
-  testWidgets('Retry discards a resized cover whose refresh failed after the first frame', (tester) async {
-    final requests = mockCoverRequests();
+  Future<(ScrollController, List<String>)> failCoverRefresh(WidgetTester tester) async {
     final width = (kDefaultMaxCoverWidth * tester.view.devicePixelRatio).round();
     final provider = ResizeImage(const CachedNetworkImageProvider(cover), width: width);
     final key = await provider.obtainKey(ImageConfiguration.empty);
@@ -130,16 +145,60 @@ void main() {
     imageCache.putIfAbsent(key, () => stream);
     addTearDown(() => imageCache.evict(key));
 
-    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
-    await tester.pumpAndSettle();
+    final requests = mockCoverRequests();
+    final scroll = await showCoverList(tester);
     expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
     stream.reportError(exception: StateError('Refresh failed'));
     await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
     expect(requests, isEmpty);
+    return (scroll, requests);
+  }
+
+  testWidgets('Retry reloads a resized cover whose refresh failed after the first frame', (tester) async {
+    final (_, requests) = await failCoverRefresh(tester);
 
     await tester.tap(find.byIcon(Icons.refresh_rounded));
     await tester.pumpAndSettle();
     expect(requests, [cover]);
+  });
+
+  testWidgets('Scrolling back reloads a resized cover whose refresh failed after the first frame', (tester) async {
+    final (scroll, requests) = await failCoverRefresh(tester);
+    scroll.jumpTo(1200.0);
+    await tester.pumpAndSettle();
+    expect(find.byType(MangaCoverImage, skipOffstage: false), findsNothing);
+    expect(requests, isEmpty);
+
+    scroll.jumpTo(0.0);
+    await tester.pumpAndSettle();
+    expect(requests, [cover]);
+  });
+
+  testWidgets('Rebuilding a failed card preserves the new cover shared by another card', (tester) async {
+    final image = await tester.runAsync(() => createTestImage());
+    final requests = mockCoverRequests();
+
+    Widget cards(int count) => Row(
+      children: [
+        for (var i = 0; i < count; i++) MangaCoverImage(cover: cover, url: '$url/$i'),
+      ],
+    );
+
+    await showCovers(tester, cards(1));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    final key = await coverImages(tester).single.obtainKey(ImageConfiguration.empty);
+    imageCache.putIfAbsent(key, () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image!))));
+    addTearDown(() => imageCache.evict(key));
+    await showCovers(tester, cards(2));
+    await tester.pumpAndSettle();
+    expect(requests, [cover]);
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+
+    await showCovers(tester, cards(2));
+    expect(imageCache.containsKey(key), isTrue);
   });
 
   testWidgets('A slow cover morphs into retry on failure and back into the logo on retry', (tester) async {
@@ -286,18 +345,7 @@ void main() {
 
   testWidgets('A failed cover reloads only after its list item has been disposed', (tester) async {
     final requests = mockCoverRequests();
-    final scroll = ScrollController();
-    addTearDown(scroll.dispose);
-    await showCovers(
-      tester,
-      ListView.builder(
-        controller: scroll,
-        itemExtent: 152.0,
-        itemCount: 20,
-        itemBuilder: (_, index) => index == 0 ? const MangaCoverImage(cover: cover, url: url) : const SizedBox.shrink(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    final scroll = await showCoverList(tester);
     expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
 
     // 刚滚出屏幕的卡片仍在列表缓存内
