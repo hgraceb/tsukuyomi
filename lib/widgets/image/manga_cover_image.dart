@@ -68,9 +68,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       image: image,
       filterQuality: FilterQuality.low,
       frameBuilder: _buildFrame,
-      errorBuilder: (context, _, _) => Center(
-        child: _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context)),
-      ),
+      errorBuilder: (context, _, _) => _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context)),
     );
   }
 }
@@ -99,10 +97,12 @@ class _CoverRetryButtonState extends State<_CoverRetryButton> {
   @override
   Widget build(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
-    return IconButton(
-      tooltip: l10n.retry,
-      icon: ImagePlaceholder(key: widget.placeholderKey, status: ImageLoadStatus.failed),
-      onPressed: widget.onPressed,
+    return Center(
+      child: IconButton(
+        tooltip: l10n.retry,
+        icon: ImagePlaceholder(key: widget.placeholderKey, status: ImageLoadStatus.failed),
+        onPressed: widget.onPressed,
+      ),
     );
   }
 }
