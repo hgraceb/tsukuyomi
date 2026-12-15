@@ -81,6 +81,31 @@ void main() {
     expect(empty, findsOneWidget);
   });
 
+  testWidgets('A failed source can be retried again while the previous error is fading out', (tester) async {
+    const delay = Duration(milliseconds: 60);
+    final source = _SearchSource(installed.id, delay: delay)..error = StateError('offline');
+    await search(tester, source);
+    expect(source.requests, 1);
+
+    final retry = find.widgetWithIcon(IconButton, Icons.refresh_outlined);
+    final position = tester.getCenter(retry);
+    for (final count in [2, 3]) {
+      await tester.tapAt(position);
+      await tester.pump();
+      await tester.pump(delay);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(source.requests, count);
+    }
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+
+    source.error = null;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(source.requests, 4);
+    expect(find.byIcon(Icons.search_off_outlined), findsOneWidget);
+  });
+
   testWidgets('Library badges follow the source and URL when a manga is added or removed', (tester) async {
     const favorite = DatabaseManga(id: 1, source: 2, url: '/b', title: '', cover: '', favorite: true, auto: false, lastCheckAt: null);
     final favorites = StreamController<List<DatabaseManga>>()..add([favorite]);
@@ -115,12 +140,16 @@ void main() {
 }
 
 class _SearchSource extends Fake implements HttpSource {
-  _SearchSource(this.id, {this.mangas = const []});
+  _SearchSource(this.id, {this.mangas = const [], this.delay});
 
   @override
   final int id;
 
   final List<HttpSourceManga> mangas;
+
+  final Duration? delay;
+
+  int requests = 0;
 
   Object? error;
 
@@ -129,6 +158,8 @@ class _SearchSource extends Fake implements HttpSource {
 
   @override
   Future<HttpSourceMangaEntries> getMangaEntries(SourceQuery query) async {
+    requests++;
+    if (delay case final delay?) await Future<void>.delayed(delay);
     if (error case final error?) throw error;
     return HttpSourceMangaEntries(mangas: mangas);
   }

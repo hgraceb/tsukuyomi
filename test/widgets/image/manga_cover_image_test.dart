@@ -87,7 +87,7 @@ void main() {
         expect(logo, findsNothing);
       } else {
         final fade = find.ancestor(of: logo, matching: find.byType(FadeTransition));
-        expect(tester.widget<FadeTransition>(fade.first).opacity.value, closeTo(0.5, 0.01));
+        expect(tester.widget<FadeTransition>(fade.first).opacity.value, closeTo(Curves.easeInOutCubic.transform(0.5), 0.01));
       }
       await tester.pumpAndSettle();
       expect(logo, findsNothing);

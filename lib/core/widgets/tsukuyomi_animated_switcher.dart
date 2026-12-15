@@ -2,17 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
 class TsukuyomiAnimatedSwitcher extends StatelessWidget {
-  TsukuyomiAnimatedSwitcher({
+  const TsukuyomiAnimatedSwitcher({
     super.key,
-    required this.child,
+    this.child,
     this.duration = const Duration(milliseconds: 300),
     this.switchInCurve = Curves.easeInOutCubic,
     this.switchOutCurve = Curves.easeInOutCubic,
-    this.transitionBuilder = AnimatedSwitcher.defaultTransitionBuilder,
+    this.transitionBuilder = defaultTransitionBuilder,
     this.layoutBuilder = AnimatedSwitcher.defaultLayoutBuilder,
-  }) : assert(child.key != null);
+  });
 
-  final Widget child;
+  final Widget? child;
 
   final Duration duration;
 
@@ -23,6 +23,8 @@ class TsukuyomiAnimatedSwitcher extends StatelessWidget {
   final AnimatedSwitcherTransitionBuilder transitionBuilder;
 
   final AnimatedSwitcherLayoutBuilder layoutBuilder;
+
+  static Widget defaultTransitionBuilder(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
