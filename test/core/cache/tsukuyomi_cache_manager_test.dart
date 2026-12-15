@@ -119,6 +119,16 @@ void main() {
     });
   }
 
+  test('Removing a cached page deletes the file as well as its cache entry', () async {
+    const url = 'https://example.invalid/remove.jpg';
+    final file = await cache.putFile(url, Uint8List.fromList([1, 2]), fileExtension: 'jpg');
+    expect(await file.exists(), isTrue);
+
+    await cache.removeFile(url);
+    expect(await cache.getFileFromCache(url), isNull);
+    expect(await file.exists(), isFalse);
+  });
+
   test('An empty 304 response skips repainting and keeps the cached page', () async {
     const image = HttpSourceImage(url: 'https://example.invalid/unchanged');
     final imageSource = _ImageSource()
