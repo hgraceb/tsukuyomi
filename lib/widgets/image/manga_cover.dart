@@ -18,7 +18,7 @@ class MangaCover extends StatelessWidget {
 
   static const _maxLines = 2;
 
-  static const _padding = EdgeInsets.fromLTRB(8.0, 32.0, 8.0, 8.0);
+  static const _padding = EdgeInsets.fromLTRB(9.0, 32.0, 9.0, 9.0);
 
   static const _titleStyle = TextStyle(
     color: Colors.white,
@@ -50,16 +50,19 @@ class MangaCover extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Card(
+        borderOnForeground: false,
         clipBehavior: Clip.antiAliasWithSaveLayer,
         margin: EdgeInsets.zero,
         child: Stack(
           fit: StackFit.expand,
+          clipBehavior: Clip.none,
           children: [
             image,
+            // 处理像素对齐，让渐变略微超出封面再由卡片裁剪
             Positioned(
-              left: 0.0,
-              right: 0.0,
-              bottom: 0.0,
+              left: -1.0,
+              right: -1.0,
+              bottom: -1.0,
               child: IgnorePointer(
                 child: Container(
                   alignment: Alignment.bottomLeft,
