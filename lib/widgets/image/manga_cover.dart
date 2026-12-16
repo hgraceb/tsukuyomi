@@ -16,8 +16,20 @@ class MangaCover extends StatelessWidget {
 
   final bool showLibraryBadge;
 
+  static const _maxLines = 2;
+
+  static const _padding = EdgeInsets.fromLTRB(8.0, 32.0, 8.0, 8.0);
+
+  static const _titleStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 13.0,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    shadows: [Shadow(color: Colors.black, blurRadius: 4.0)],
+  );
+
   static const _gradient = LinearGradient(
-    begin: Alignment.center,
+    begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     stops: [0.0, 0.12, 0.24, 0.48, 0.64, 0.8, 1.0],
     colors: [
@@ -33,6 +45,8 @@ class MangaCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fontSize = MediaQuery.textScalerOf(context).scale(_titleStyle.fontSize!);
+    final lineHeight = (fontSize * _titleStyle.height!).roundToDouble();
     return GestureDetector(
       onTap: onTap,
       child: Card(
@@ -42,22 +56,17 @@ class MangaCover extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             image,
-            IgnorePointer(
-              child: Container(
-                alignment: Alignment.bottomLeft,
-                padding: const EdgeInsets.all(8.0),
-                decoration: const BoxDecoration(gradient: _gradient),
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.0,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 4.0)],
-                  ),
+            Positioned(
+              left: 0.0,
+              right: 0.0,
+              bottom: 0.0,
+              child: IgnorePointer(
+                child: Container(
+                  alignment: Alignment.bottomLeft,
+                  padding: _padding,
+                  decoration: const BoxDecoration(gradient: _gradient),
+                  constraints: BoxConstraints(minHeight: _padding.vertical + lineHeight * _maxLines),
+                  child: Text(title, maxLines: _maxLines, overflow: TextOverflow.ellipsis, style: _titleStyle),
                 ),
               ),
             ),
