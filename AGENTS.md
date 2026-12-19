@@ -130,6 +130,16 @@
 ​```
 ```
 
+- 示例只保留说明当前规则所需的内容，省略无关的命名约定和业务逻辑，例如演示列表判空时只写判断表达式：
+
+```dart
+// Bad
+if (controller.state.items.isEmpty) return const SizedBox.shrink();
+
+// Good
+items.isEmpty
+```
+
 ## 代码评审
 
 ### 问题分类
@@ -391,11 +401,11 @@ List<DartDeclaration> get $mangaDetails {
 ```dart
 // Bad
 /// 书架封面的最大宽度，搜索封面也按此宽度解码
-const double kDefaultMaxCoverWidth = 176.0;
+const kDefaultMaxCoverWidth = 176.0;
 
 // Good
 /// 漫画封面默认最大逻辑像素宽度
-const double kDefaultMaxCoverWidth = 176.0;
+const kDefaultMaxCoverWidth = 176.0;
 ```
 
 - 文档注释只写一行简短说明，优先遵循代码即文档的风格，尽量不分段或者补充示例，也不把长说明压成一行，如：
@@ -429,6 +439,20 @@ required int searchId,
 
 /// 正在搜索的漫画源
 required Set<int> loadings,
+```
+
+### 类型推断
+
+- 优先使用类型推断，只有无法推断或推断结果与预期不同时才显式指定类型，如：
+
+```dart
+// Bad
+const double size = 24.0;
+final double radius = size / 2;
+
+// Good
+const size = 24.0;
+final radius = size / 2;
 ```
 
 ### 数字格式

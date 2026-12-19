@@ -9,7 +9,7 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 import 'search_controller.dart';
 
-const double _kCoverHeight = 160.0;
+const _kCoverHeight = 160.0;
 
 /// 搜索页面
 class SearchPage extends ConsumerWidget {
