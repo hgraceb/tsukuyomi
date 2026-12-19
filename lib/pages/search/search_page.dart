@@ -9,6 +9,8 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 import 'search_controller.dart';
 
+const double _kCoverHeight = 160.0;
+
 /// 搜索页面
 class SearchPage extends ConsumerWidget {
   const SearchPage({super.key});
@@ -69,7 +71,7 @@ class SearchPage extends ConsumerWidget {
                 ),
               ),
               SizedBox(
-                height: 160,
+                height: _kCoverHeight,
                 child: _SearchPageResult(
                   controller: controller,
                   source: sources[index],
@@ -161,7 +163,7 @@ class _SearchPageResult extends StatelessWidget {
                       right: index == mangas.length ? padding : 0.0,
                     ),
                     child: AspectRatio(
-                      aspectRatio: 2 / 3,
+                      aspectRatio: kCoverAspectRatio,
                       child: Builder(builder: (context) {
                         if (index < mangas.length) return _SearchMangaCover(source: source, manga: mangas[index]);
                         final hasError = state.error != null;
@@ -241,7 +243,7 @@ class _SearchMangaCover extends ConsumerWidget {
       title: manga.name,
       showLibraryBadge: inLibrary,
       onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
-      image: MangaCoverImage(cover: manga.cover, url: manga.url),
+      image: MangaCoverImage(cover: manga.cover, url: manga.url, targetHeight: _kCoverHeight),
     );
   }
 }

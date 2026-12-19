@@ -4,6 +4,9 @@ import 'package:tsukuyomi/widgets/icon/library_books_icon.dart';
 /// 漫画封面默认最大逻辑像素宽度
 const double kDefaultMaxCoverWidth = 176.0;
 
+/// 漫画封面宽高比
+const double kCoverAspectRatio = 2 / 3;
+
 /// 漫画封面
 class MangaCover extends StatelessWidget {
   const MangaCover({super.key, required this.image, required this.title, required this.onTap, this.showLibraryBadge = false});

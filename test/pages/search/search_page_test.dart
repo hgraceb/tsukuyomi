@@ -59,6 +59,14 @@ void main() {
     expect(coverProviders(tester).single.headers, {'Referer': 'https://books.example'});
   });
 
+  testWidgets('Search covers use the physical size of the result card', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final manga = HttpSourceManga(url: '/manga', name: 'Example', cover: 'https://example.test/cover');
+    await search(tester, _SearchSource(installed.id, mangas: [manga]));
+    expect(coverImages(tester).single.size, const Size(160.0, 240.0));
+  });
+
   testWidgets('An empty first page and a failed request have distinct, actionable retry buttons', (tester) async {
     final source = _SearchSource(installed.id);
     await search(tester, source);

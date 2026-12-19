@@ -117,7 +117,7 @@ class _LibraryMangaListState extends State<_LibraryMangaList> with AutomaticKeep
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 mainAxisSpacing: 12.0,
                 crossAxisSpacing: 12.0,
-                childAspectRatio: 2 / 3,
+                childAspectRatio: kCoverAspectRatio,
                 maxCrossAxisExtent: kDefaultMaxCoverWidth,
               ),
               delegate: SliverChildBuilderDelegate(
