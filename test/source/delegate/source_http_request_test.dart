@@ -114,7 +114,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [1, 2, 3], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     const image = HttpSourceImage(url: '/page.png', extra: 'request parameter');
     await useTemporaryCache();
     final cache = TsukuyomiCacheManager(source, image);
@@ -134,7 +134,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [1, 2, 3], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     await expectLater(source.getRepaintedImageBytes(const HttpSourceImage(url: '/page.png')), throwsException);
   });
 
@@ -164,7 +164,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [0, 1], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     final replaced = await source.getImageBytes(const HttpSourceImage(url: '/page', extra: 'original'));
     final cleared = await source.getImageBytes(const HttpSourceImage(url: '/raw', extra: 'original'));
     expect(replaced.extra, 'new seed');
@@ -196,6 +196,24 @@ void main() {
     expect(request.headers.value('referer'), server.baseUrl);
     expect(request.headers.value('x-source'), 'viewer');
     expect(request.body, [8, 7]);
+  });
+
+  test('A Protobuf response triggers the header replacement callback only once', () async {
+    const methods = '''
+  int checks = 0;
+  Future<Map<String, String>> getReplaceHeaders(dynamic response) async {
+    checks++;
+    return <String, String>{};
+  }
+''';
+    final server = await serve(body: [8, 42], contentType: 'application/x-protobuf');
+    final source = await loadRequestSource(server.baseUrl, '''
+    await fetchProto('/viewer', {'id': SourceProtoField.optionalInt32(1)});
+    final chapter = HttpSourceChapter(url: '/chapter', name: checks.toString());
+    return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: [chapter]);
+''', methods: methods);
+    expect((await source.getMangaDetails(manga)).chapters.single.name, '1');
+    expect(server.requests, hasLength(1));
   });
 
   test('Existing GET and bodyless POST and PUT requests keep their behavior', () async {
@@ -283,7 +301,7 @@ class _CacheDatabase extends Fake implements Database {
   Future<void> close() async {}
 }
 
-Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String imageMethods = ''}) async {
+Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String methods = ''}) async {
   final replacement = retry
       ? '''
   Future<Map<String, String>> getReplaceHeaders(dynamic response) async {
@@ -303,7 +321,7 @@ class Example extends HttpSource {
   Map<String, String> getRequestHeaders() => {'Referer': baseUrl, 'X-Source': 'default'};
 
 $replacement
-$imageMethods
+$methods
 
   Future<HttpSourceMangaDetails> getMangaDetails(HttpSourceManga manga) async {
 $request

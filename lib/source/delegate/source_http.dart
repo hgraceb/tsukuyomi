@@ -67,7 +67,8 @@ class IsolateDioHttpSource extends DioHttpSource {
   @override
   Dio newClient([Dio? client]) {
     final newClient = client ?? Dio(options);
-    if (delegate.has('getReplaceHeaders')) newClient.interceptors.add(DioHttpSourceInterceptor(newClient, getReplaceHeaders));
+    final needsRetryInterceptor = delegate.has('getReplaceHeaders') && newClient.interceptors.whereType<DioHttpSourceInterceptor>().isEmpty;
+    if (needsRetryInterceptor) newClient.interceptors.add(DioHttpSourceInterceptor(newClient, getReplaceHeaders));
     return newClient;
   }
 
