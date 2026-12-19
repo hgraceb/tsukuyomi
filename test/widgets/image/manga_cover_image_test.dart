@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/widgets/image/cover_image_provider.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 
 import '../../fixtures/cover_cache.dart';
@@ -14,6 +15,10 @@ import '../../fixtures/cover_cache.dart';
 void main() {
   const cover = 'https://example.test/cover.jpg';
   const url = 'https://example.test/book';
+
+  CoverImageProvider coverKey(WidgetTester tester) {
+    return CoverImageProvider(const CachedNetworkImageProvider(cover), size: const Size(176.0, 264.0) * tester.view.devicePixelRatio);
+  }
 
   Future<void> showCovers(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(
@@ -43,7 +48,7 @@ void main() {
     return scroll;
   }
 
-  testWidgets('Different card sizes share a cover decode width that follows the display pixel ratio', (tester) async {
+  testWidgets('Different card sizes share a cover target size that follows the display pixel ratio', (tester) async {
     tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.resetDevicePixelRatio);
     final requests = mockCoverRequests();
@@ -57,19 +62,17 @@ void main() {
         ],
       ),
     );
-    expect(coverImages(tester).map((image) => image.width), [264, 264]);
+    expect(coverImages(tester).map((image) => image.size), const [Size(264.0, 396.0), Size(264.0, 396.0)]);
     expect(requests, [cover]);
 
     tester.view.devicePixelRatio = 2.0;
     await tester.pumpAndSettle();
-    expect(coverImages(tester).map((image) => image.width), [352, 352]);
+    expect(coverImages(tester).map((image) => image.size), const [Size(352.0, 528.0), Size(352.0, 528.0)]);
   });
 
   for (final delay in [100, 500]) {
     testWidgets('A cover loaded in ${delay}ms only fades out a visible logo', (tester) async {
-      final width = (kDefaultMaxCoverWidth * tester.view.devicePixelRatio).round();
-      final provider = ResizeImage(const CachedNetworkImageProvider(cover), width: width);
-      final key = await provider.obtainKey(ImageConfiguration.empty);
+      final key = coverKey(tester);
       final frame = Completer<ImageInfo>.sync();
       imageCache.putIfAbsent(key, () => OneFrameImageStreamCompleter(frame.future));
       addTearDown(() => imageCache.evict(key));
@@ -137,9 +140,7 @@ void main() {
   });
 
   Future<(ScrollController, List<String>)> failCoverRefresh(WidgetTester tester) async {
-    final width = (kDefaultMaxCoverWidth * tester.view.devicePixelRatio).round();
-    final provider = ResizeImage(const CachedNetworkImageProvider(cover), width: width);
-    final key = await provider.obtainKey(ImageConfiguration.empty);
+    final key = coverKey(tester);
     final image = await tester.runAsync(() => createTestImage());
     final stream = OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image!)));
     imageCache.putIfAbsent(key, () => stream);
@@ -361,5 +362,24 @@ void main() {
     scroll.jumpTo(0.0);
     await tester.pumpAndSettle();
     expect(requests, [cover, cover]);
+  });
+
+  testWidgets('A cover that fails after scrolling off screen reloads on return', (tester) async {
+    final pending = StreamController<FileResponse>.broadcast();
+    final requests = mockCoverRequests(response: pending.stream);
+    final scroll = await showCoverList(tester);
+    scroll.jumpTo(1200.0);
+    await tester.pumpAndSettle();
+    expect(find.byType(MangaCoverImage, skipOffstage: false), findsNothing);
+
+    pending.addError(StateError('Offline'));
+    await tester.pump();
+    scroll.jumpTo(0.0);
+    await tester.pump();
+    expect(requests, [cover, cover]);
+
+    pending.addError(StateError('Offline'));
+    await pending.close();
+    await tester.pumpAndSettle();
   });
 }

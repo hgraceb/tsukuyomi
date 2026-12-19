@@ -3,18 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 
+import 'cover_image_provider.dart';
 import 'image_placeholder.dart';
 import 'manga_cover.dart';
 
 /// 漫画封面图片
 class MangaCoverImage extends StatefulWidget {
-  const MangaCoverImage({super.key, required this.cover, required this.url});
+  const MangaCoverImage({super.key, required this.cover, required this.url, this.height = kDefaultMaxCoverWidth / kCoverAspectRatio});
 
   /// 漫画封面地址
   final String cover;
 
   /// 漫画作品地址
   final String url;
+
+  /// 逻辑像素高度
+  final double height;
 
   @override
   State<MangaCoverImage> createState() => _MangaCoverImageState();
@@ -61,7 +65,8 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   Widget build(BuildContext context) {
     if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
     final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
-    final image = ResizeImage(provider, width: (kDefaultMaxCoverWidth * MediaQuery.devicePixelRatioOf(context)).round());
+    final height = widget.height * MediaQuery.devicePixelRatioOf(context);
+    final image = CoverImageProvider(provider, size: Size(height * kCoverAspectRatio, height));
     return Image(
       key: ValueKey((image, _attempt)),
       fit: BoxFit.cover,
@@ -76,7 +81,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
 class _CoverRetryButton extends StatefulWidget {
   const _CoverRetryButton({required this.image, required this.placeholderKey, required this.onPressed});
 
-  final ResizeImage image;
+  final CoverImageProvider image;
 
   final Key placeholderKey;
 
