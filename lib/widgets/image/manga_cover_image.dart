@@ -7,7 +7,7 @@ import 'cover_image_provider.dart';
 import 'image_placeholder.dart';
 import 'manga_cover.dart';
 
-const double _kDefaultCoverHeight = kDefaultMaxCoverWidth / kCoverAspectRatio;
+const _kDefaultCoverHeight = kDefaultMaxCoverWidth / kCoverAspectRatio;
 
 /// 漫画封面图片
 class MangaCoverImage extends StatefulWidget {
