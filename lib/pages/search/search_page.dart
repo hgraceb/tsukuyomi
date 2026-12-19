@@ -243,7 +243,7 @@ class _SearchMangaCover extends ConsumerWidget {
       title: manga.name,
       showLibraryBadge: inLibrary,
       onTap: () => ref.read(searchControllerProvider.notifier).pushMangaPage(context, source, manga),
-      image: MangaCoverImage(cover: manga.cover, url: manga.url, targetHeight: _kCoverHeight),
+      image: MangaCoverImage(cover: manga.cover, url: manga.url, height: _kCoverHeight),
     );
   }
 }

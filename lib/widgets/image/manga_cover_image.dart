@@ -9,7 +9,7 @@ import 'manga_cover.dart';
 
 /// 漫画封面图片
 class MangaCoverImage extends StatefulWidget {
-  const MangaCoverImage({super.key, required this.cover, required this.url, this.targetHeight = kDefaultMaxCoverWidth / kCoverAspectRatio});
+  const MangaCoverImage({super.key, required this.cover, required this.url, this.height = kDefaultMaxCoverWidth / kCoverAspectRatio});
 
   /// 漫画封面地址
   final String cover;
@@ -17,8 +17,8 @@ class MangaCoverImage extends StatefulWidget {
   /// 漫画作品地址
   final String url;
 
-  /// 封面目标高度（逻辑像素）
-  final double targetHeight;
+  /// 逻辑像素高度
+  final double height;
 
   @override
   State<MangaCoverImage> createState() => _MangaCoverImageState();
@@ -65,7 +65,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   Widget build(BuildContext context) {
     if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
     final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
-    final height = widget.targetHeight * MediaQuery.devicePixelRatioOf(context);
+    final height = widget.height * MediaQuery.devicePixelRatioOf(context);
     final image = CoverImageProvider(provider, size: Size(height * kCoverAspectRatio, height));
     return Image(
       key: ValueKey((image, _attempt)),

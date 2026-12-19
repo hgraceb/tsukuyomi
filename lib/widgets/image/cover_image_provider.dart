@@ -13,7 +13,7 @@ class CoverImageProvider extends ImageProvider<CoverImageProvider> {
   /// 原始网络图片
   final CachedNetworkImageProvider imageProvider;
 
-  /// 封面目标尺寸（物理像素）
+  /// 物理像素尺寸
   final Size size;
 
   ui.TargetImageSize _getTargetSize(int width, int height) {
@@ -23,15 +23,15 @@ class CoverImageProvider extends ImageProvider<CoverImageProvider> {
   }
 
   @override
-  Future<CoverImageProvider> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
-
-  @override
   ImageStreamCompleter loadImage(CoverImageProvider key, ImageDecoderCallback decode) {
     final completer = imageProvider.loadImage(imageProvider, (buffer, {getTargetSize}) => decode(buffer, getTargetSize: _getTargetSize));
     // 沿用 ResizeImage 的处理，卡片移出屏幕后也要清除首帧加载失败的缓存
     completer.addEphemeralErrorListener((_, _) => scheduleMicrotask(() => imageCache.evict(key)));
     return completer;
   }
+
+  @override
+  Future<CoverImageProvider> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
 
   @override
   bool operator ==(Object other) => other is CoverImageProvider && imageProvider == other.imageProvider && size == other.size;
