@@ -7,9 +7,11 @@ import 'cover_image_provider.dart';
 import 'image_placeholder.dart';
 import 'manga_cover.dart';
 
+const double _kDefaultCoverHeight = kDefaultMaxCoverWidth / kCoverAspectRatio;
+
 /// 漫画封面图片
 class MangaCoverImage extends StatefulWidget {
-  const MangaCoverImage({super.key, required this.cover, required this.url, this.height = kDefaultMaxCoverWidth / kCoverAspectRatio});
+  const MangaCoverImage({super.key, required this.cover, required this.url, this.height = _kDefaultCoverHeight});
 
   /// 漫画封面地址
   final String cover;
@@ -29,6 +31,18 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   Key _placeholderKey = GlobalKey();
 
   int _attempt = 0;
+
+  CoverImageProvider _getImage(BuildContext context) {
+    final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final size = Size(widget.height * kCoverAspectRatio, widget.height);
+    final image = CoverImageProvider(provider, size: size * ratio);
+    if (widget.height >= _kDefaultCoverHeight || imageCache.statusForKey(image).tracked) return image;
+
+    // 小图尚未加载时，复用已缓存或正在加载的默认尺寸封面
+    final large = CoverImageProvider(provider, size: const Size(kDefaultMaxCoverWidth, _kDefaultCoverHeight) * ratio);
+    return imageCache.statusForKey(large).tracked ? large : image;
+  }
 
   Future<void> _retry(BuildContext context) async {
     try {
@@ -64,9 +78,7 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
   @override
   Widget build(BuildContext context) {
     if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
-    final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
-    final height = widget.height * MediaQuery.devicePixelRatioOf(context);
-    final image = CoverImageProvider(provider, size: Size(height * kCoverAspectRatio, height));
+    final image = _getImage(context);
     return Image(
       key: ValueKey((image, _attempt)),
       fit: BoxFit.cover,

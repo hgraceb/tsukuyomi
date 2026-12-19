@@ -20,6 +20,13 @@ void main() {
     return CoverImageProvider(const CachedNetworkImageProvider(cover), size: const Size(176.0, 264.0) * tester.view.devicePixelRatio);
   }
 
+  Future<void> cacheCover(WidgetTester tester, CoverImageProvider key) async {
+    final image = await tester.runAsync(() => createTestImage());
+    imageCache.putIfAbsent(key, () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image!))));
+    addTearDown(() => imageCache.evict(key));
+    await tester.pump();
+  }
+
   Future<void> showCovers(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -68,6 +75,54 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     await tester.pumpAndSettle();
     expect(coverImages(tester).map((image) => image.size), const [Size(352.0, 528.0), Size(352.0, 528.0)]);
+  });
+
+  testWidgets('A smaller cover reuses the default cover without reading the file again', (tester) async {
+    final key = coverKey(tester);
+    await cacheCover(tester, key);
+    final requests = mockCoverRequests();
+
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url, height: 160.0));
+    expect(requests, isEmpty);
+    expect(coverImages(tester).single, key);
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+  });
+
+  testWidgets('A smaller cover shares a pending request and can retry after failure', (tester) async {
+    final requests = mockCoverRequests();
+    await showCovers(
+      tester,
+      const Row(
+        children: [
+          MangaCoverImage(cover: cover, url: url),
+          MangaCoverImage(cover: cover, url: url, height: 160.0),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, [cover]);
+    expect(find.byIcon(Icons.refresh_rounded), findsNWidgets(2));
+
+    await tester.tap(find.byIcon(Icons.refresh_rounded).last);
+    await tester.pumpAndSettle();
+    expect(requests, [cover, cover]);
+  });
+
+  testWidgets('A cached small cover is used only for its own size', (tester) async {
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const small = CoverImageProvider(CachedNetworkImageProvider(cover), size: Size(160.0, 240.0));
+    await cacheCover(tester, small);
+    final requests = mockCoverRequests();
+
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url));
+    await tester.pumpAndSettle();
+    expect(requests, [cover]);
+
+    await cacheCover(tester, coverKey(tester));
+    await showCovers(tester, const MangaCoverImage(cover: cover, url: url, height: 160.0));
+    expect(coverImages(tester).single, small);
+    expect(requests, [cover]);
   });
 
   for (final delay in [100, 500]) {
