@@ -52,21 +52,37 @@ void main() {
       ).dispatch(context);
     }
 
-    ScrollStartNotification(
-      context: context,
-      metrics: controller.position,
-      dragDetails: DragStartDetails(),
-    ).dispatch(context);
-    update(-200.0, dragging: true);
-    await tester.pump();
-    update(150.0, dragging: true);
-    await tester.pump();
+    // 刷新阈值为 150，分别模拟回退后指示器仍不透明、半透明和完全收回
+    for (final remaining in [120.0, 50.0, 0.0]) {
+      ScrollStartNotification(
+        context: context,
+        metrics: controller.position,
+        dragDetails: DragStartDetails(),
+      ).dispatch(context);
+      update(-200.0, dragging: true);
+      await tester.pump();
+      update(200.0 - remaining, dragging: true);
+      await tester.pump();
 
-    // 模拟回弹产生的不带拖动详情的滚动通知
-    update(0.0, dragging: false);
+      // 模拟回弹产生的不带拖动详情的滚动通知
+      update(0.0, dragging: false);
+      await tester.pumpAndSettle();
+      expect(refreshCount, 0, reason: 'Remaining drag offset: $remaining');
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+    }
+  });
+
+  testWidgets('Calling show without dragging still refreshes once', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var refreshCount = 0;
+    await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
+
+    final state = tester.state<PatchedRefreshIndicatorState>(find.byType(PatchedRefreshIndicator));
+    final refresh = state.show();
     await tester.pumpAndSettle();
-    expect(refreshCount, 0);
-    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    await refresh;
+    expect(refreshCount, 1);
   });
 }
 

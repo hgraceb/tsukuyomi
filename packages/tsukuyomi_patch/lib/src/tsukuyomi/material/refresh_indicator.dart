@@ -73,12 +73,10 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
 
   @override
   void _show() {
-    final position = _positionController.value;
-    if (0.0 < position && position < 1.0 / _kDragSizeFactorLimit) {
-      // 如果指示器在可刷新范围外
+    // 惯性滚动时沿用松手时的刷新阈值，主动调用 show() 时不检查拖动距离
+    if (_status == RefreshIndicatorStatus.armed && _positionController.value < 1.0) {
       _dismiss(RefreshIndicatorStatus.canceled);
     } else {
-      // 如果指示器在可刷新范围内
       super._show();
     }
   }
