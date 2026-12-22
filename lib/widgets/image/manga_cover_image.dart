@@ -9,7 +9,13 @@ import 'manga_cover.dart';
 
 /// 漫画封面图片
 class MangaCoverImage extends StatefulWidget {
-  const MangaCoverImage({super.key, required this.cover, required this.url, this.height = kDefaultMaxCoverWidth / kCoverAspectRatio});
+  const MangaCoverImage({
+    super.key,
+    required this.cover,
+    required this.url,
+    this.height = kDefaultMaxCoverWidth / kCoverAspectRatio,
+    this.builder,
+  });
 
   /// 漫画封面地址
   final String cover;
@@ -19,6 +25,9 @@ class MangaCoverImage extends StatefulWidget {
 
   /// 逻辑像素高度
   final double height;
+
+  /// 自定义的布局
+  final Widget Function(Widget cover, Widget? image)? builder;
 
   @override
   State<MangaCoverImage> createState() => _MangaCoverImageState();
@@ -39,20 +48,24 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
     if (context.mounted) setState(() => _attempt++);
   }
 
+  Widget _buildCover(Widget cover, [Widget? image]) => widget.builder?.call(cover, image) ?? cover;
+
   Widget _buildFrame(BuildContext context, Widget image, int? frame, bool synchronous) {
-    if (synchronous) return image;
+    if (synchronous) return _buildCover(image, image);
     final loaded = frame != null;
     final status = loaded ? ImageLoadStatus.loaded : ImageLoadStatus.loading;
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 500);
-    return Stack(
+    final fade = AnimatedOpacity(opacity: loaded ? 1.0 : 0.0, duration: duration, curve: Curves.easeIn, child: image);
+    final cover = Stack(
       fit: StackFit.passthrough,
       children: [
-        AnimatedOpacity(opacity: loaded ? 1.0 : 0.0, duration: duration, curve: Curves.easeIn, child: image),
+        fade,
         Center(
           child: ImagePlaceholder(key: _placeholderKey, status: status),
         ),
       ],
     );
+    return _buildCover(cover, fade);
   }
 
   @override
@@ -63,7 +76,10 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.cover.isEmpty) return Center(child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.onSurfaceVariant));
+    if (widget.cover.isEmpty) {
+      final color = Theme.of(context).colorScheme.onSurfaceVariant;
+      return _buildCover(Center(child: Icon(Icons.image_outlined, color: color)));
+    }
     final provider = CachedNetworkImageProvider(widget.cover, headers: {if (widget.url.httpOrigin case final origin?) 'Referer': origin});
     final height = widget.height * MediaQuery.devicePixelRatioOf(context);
     final image = CoverImageProvider(provider, size: Size(height * kCoverAspectRatio, height));
@@ -73,7 +89,10 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       image: image,
       filterQuality: FilterQuality.low,
       frameBuilder: _buildFrame,
-      errorBuilder: (context, _, _) => _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context)),
+      errorBuilder: (context, _, _) {
+        final retry = _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context));
+        return _buildCover(retry);
+      },
     );
   }
 }

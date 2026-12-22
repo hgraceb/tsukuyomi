@@ -1,11 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:tsukuyomi/core/core.dart';
-import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 
@@ -100,6 +99,59 @@ class _MangaPageSliverAppBar extends StatelessWidget {
 
   final SliverDataBuilder<MangaState> builder;
 
+  Widget _buildBackground(Widget image) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 背景越宽、屏幕像素比越低，越需要模糊放大后的封面
+        final scale = constraints.maxWidth / kDefaultMaxCoverWidth / MediaQuery.devicePixelRatioOf(context);
+        final blur = ((scale - 1.0) * 2.0).clamp(0.0, 8.0);
+        return ClipRect(
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black, Colors.transparent],
+              stops: [0.5, 1.0],
+            ).createShader(rect),
+            child: ImageFiltered(
+              enabled: blur > 0.0,
+              imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+              child: Opacity(opacity: 0.2, child: image),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCover(Widget cover, Widget? image) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (image != null) _buildBackground(image),
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16.0, kToolbarHeight + 16.0, 16.0, 16.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AspectRatio(
+                aspectRatio: kCoverAspectRatio,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  borderOnForeground: false,
+                  clipBehavior: Clip.antiAlias,
+                  child: cover,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = TsukuyomiLocalizations.of(context)!;
@@ -108,51 +160,9 @@ class _MangaPageSliverAppBar extends StatelessWidget {
       select: (state) => state.manga,
       data: (manga) => SliverStack(children: [
         SliverToBoxAdapter(
-          child: ShaderMask(
-            shaderCallback: (rect) => const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.black, Colors.transparent],
-              stops: [0.5, 1.0],
-            ).createShader(rect),
-            blendMode: BlendMode.dstIn,
-            child: SizedBox(
-              height: MediaQuery.paddingOf(context).top + 260,
-              child: Opacity(
-                opacity: 0.2,
-                child: CachedNetworkImage(
-                  fit: BoxFit.cover,
-                  imageUrl: manga.cover,
-                  httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
-                  errorWidget: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-        ),
-        SliverPositioned.fill(
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16.0, kToolbarHeight + 16.0, 16.0, 16.0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AspectRatio(
-                  aspectRatio: 2 / 3,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    borderOnForeground: false,
-                    clipBehavior: Clip.antiAlias,
-                    child: CachedNetworkImage(
-                      fit: BoxFit.cover,
-                      imageUrl: manga.cover,
-                      httpHeaders: {if (manga.url.httpOrigin case final origin?) 'Referer': origin},
-                      errorWidget: (_, _, _) => const ErrorImageWidget(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          child: SizedBox(
+            height: MediaQuery.paddingOf(context).top + 260.0,
+            child: MangaCoverImage(cover: manga.cover, url: manga.url, builder: _buildCover),
           ),
         ),
         TsukuyomiSliverAppBar(
