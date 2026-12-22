@@ -48,7 +48,14 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
     if (context.mounted) setState(() => _attempt++);
   }
 
-  Widget _buildCover(Widget cover, [Widget? image]) => widget.builder?.call(cover, image) ?? cover;
+  Widget _buildCover(Widget cover, [Widget? image]) {
+    return widget.builder?.call(cover, image) ?? cover;
+  }
+
+  Widget _buildError(BuildContext context, CoverImageProvider image) {
+    final retry = _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context));
+    return _buildCover(retry);
+  }
 
   Widget _buildFrame(BuildContext context, Widget image, int? frame, bool synchronous) {
     if (synchronous) return _buildCover(image, image);
@@ -66,11 +73,6 @@ class _MangaCoverImageState extends State<MangaCoverImage> {
       ],
     );
     return _buildCover(cover, fade);
-  }
-
-  Widget _buildError(BuildContext context, CoverImageProvider image) {
-    final retry = _CoverRetryButton(image: image, placeholderKey: _placeholderKey, onPressed: () => _retry(context));
-    return _buildCover(retry);
   }
 
   @override
