@@ -1,5 +1,9 @@
 import 'dart:io';
 
+extension on String {
+  bool matchesDomain(String domain) => this == domain || endsWith('.$domain');
+}
+
 /// 单个图源在应用运行期间的 Cookie 存储
 class SourceCookieStore {
   SourceCookieStore(String baseUrl) : _host = Uri.parse(baseUrl).host;
@@ -27,11 +31,9 @@ class SourceCookieStore {
     cookies.values.clear();
   }
 
-  // 图源主机和子域归为同一站点，其他主机独立存储
-  String _site(Uri uri) => _matchesDomain(uri.host, _host) ? _host : uri.host;
+  /// 图源主机和子域归为同一站点，其他主机独立存储
+  String _site(Uri uri) => uri.host.matchesDomain(_host) ? _host : uri.host;
 }
-
-bool _matchesDomain(String host, String domain) => host == domain || host.endsWith('.$domain');
 
 class _SiteCookies {
   int generation = 0;
@@ -49,7 +51,7 @@ class _SiteCookies {
       }
 
       final domain = cookie.domain?.toLowerCase().replaceFirst(RegExp(r'^\.'), '') ?? uri.host;
-      if (!_matchesDomain(domain, site) || !_matchesDomain(uri.host, domain)) continue;
+      if (!domain.matchesDomain(site) || !uri.host.matchesDomain(domain)) continue;
       if (cookie.secure && uri.scheme != 'https') continue;
 
       final path = cookie.path?.startsWith('/') == true ? cookie.path! : _defaultPath(uri.path);
@@ -72,7 +74,8 @@ class _SiteCookies {
       final cookie = entry.value;
       if (cookie.secure && uri.scheme != 'https') return false;
       final domain = entry.key.domain;
-      if (cookie.domain == null ? uri.host != domain : !_matchesDomain(uri.host, domain)) return false;
+      final matchesHost = cookie.domain == null ? uri.host == domain : uri.host.matchesDomain(domain);
+      if (!matchesHost) return false;
       final path = entry.key.path;
       return path == '/' || uri.path == path || uri.path.startsWith(path.endsWith('/') ? path : '$path/');
     });
