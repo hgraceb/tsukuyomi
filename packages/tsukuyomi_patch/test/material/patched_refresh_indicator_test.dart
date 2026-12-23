@@ -36,7 +36,24 @@ void main() {
     expect(refreshCount, 1);
   });
 
-  for (final remaining in [165.0, 150.0, 120.0, 50.0, 0.0]) {
+  testWidgets('Releasing at the resting position refreshes without pulling to the limit', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var refreshCount = 0;
+    await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
+
+    final gesture = await tester.startGesture(const Offset(200.0, 100.0));
+    await gesture.moveBy(const Offset(0.0, 100.0));
+    await tester.pump();
+    expect(tester.getTopLeft(find.byType(RefreshProgressIndicator)).dy, closeTo(40.0, 0.01));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(refreshCount, 1);
+  });
+
+  // 视口高 600，下拉 100 时指示器到达刷新停留位置
+  for (final remaining in [165.0, 120.0, 100.0, 99.0, 50.0, 0.0]) {
     for (final frame in [8, 16]) {
       testWidgets('A fling uses the drag distance at release: remaining=$remaining, frame=${frame}ms', (tester) async {
         final controller = ScrollController();
@@ -61,8 +78,7 @@ void main() {
         await tester.pump(Duration(milliseconds: frame));
         await tester.pumpAndSettle();
 
-        final threshold = controller.position.viewportDimension * 0.25;
-        expect(refreshCount, remaining >= threshold ? 1 : 0);
+        expect(refreshCount, remaining >= 100.0 ? 1 : 0);
         expect(find.byType(RefreshProgressIndicator), findsNothing);
       });
     }
@@ -90,7 +106,7 @@ void main() {
     final state = tester.state<PatchedRefreshIndicatorState>(find.byType(PatchedRefreshIndicator));
     for (var i = 1; i <= 2; i++) {
       final gesture = await tester.startGesture(const Offset(200.0, 100.0));
-      await gesture.moveBy(const Offset(0.0, 120.0));
+      await gesture.moveBy(const Offset(0.0, 80.0));
       await tester.pump();
       final refresh = state.show();
       await tester.pumpAndSettle();

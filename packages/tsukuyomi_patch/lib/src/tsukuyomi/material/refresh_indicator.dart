@@ -53,13 +53,19 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
   @override
   bool _handleScrollNotification(ScrollNotification notification) {
     final dragging = _status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed;
-    if (dragging && notification is ScrollUpdateNotification && widget.notificationPredicate(notification)) {
-      // 开始惯性滚动时，按松手时的下拉距离判断是否刷新
-      if (notification.dragDetails == null) {
-        return super._handleScrollNotification(ScrollEndNotification(metrics: notification.metrics, context: context));
+    if (dragging && widget.notificationPredicate(notification)) {
+      // 松手后即使进入惯性滚动，也按最后一次拖动的位置判断
+      final ballistic = notification is ScrollUpdateNotification && notification.dragDetails == null;
+      if (ballistic || notification is ScrollEndNotification) {
+        if (_status == RefreshIndicatorStatus.armed) {
+          _show();
+        } else {
+          _dismiss(RefreshIndicatorStatus.canceled);
+        }
+        return false;
       }
       // 指示器收回前，抵消列表的滚动位移
-      if (_positionController.value > 0.0) {
+      if (notification is ScrollUpdateNotification && _positionController.value > 0.0) {
         widget.scrollController.position.correctBy(-notification.scrollDelta!);
       }
     }
@@ -84,12 +90,12 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     // }
     // ```
     _positionController.value = clampDouble(newValue, 0.0, 1.0);
-    final valueAlpha = (_valueColor.value!.a * 255.0).round().clamp(0, 255);
-    final effectiveAlpha = (_effectiveValueColor.a * 255.0).round().clamp(0, 255);
-    if (_status == RefreshIndicatorStatus.drag && valueAlpha == effectiveAlpha) {
-      _status = RefreshIndicatorStatus.armed;
-      widget.onStatusChange?.call(_status);
-    }
+
+    // 拉到指示器刷新时的停留位置即可刷新，推回该位置上方则取消
+    final status = _positionFactor.value >= 1.0 ? RefreshIndicatorStatus.armed : RefreshIndicatorStatus.drag;
+    if (_status == status) return;
+    _status = status;
+    widget.onStatusChange?.call(status);
     // endregion Tsukuyomi
   }
 
