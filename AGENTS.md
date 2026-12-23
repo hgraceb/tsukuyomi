@@ -396,6 +396,26 @@ List<DartDeclaration> get $mangaDetails {
 
 ### 文档注释
 
+- 说明类、方法或字段的用途时用 `///`，私有成员同样适用，解释实现细节时用 `//`，如：
+
+```dart
+// Bad
+// 清除站点会话
+void _clearSession() {
+  /// 防止旧请求写回 Cookie
+  _generation++;
+  _cookies.clear();
+}
+
+// Good
+/// 清除站点会话
+void _clearSession() {
+  // 防止旧请求写回 Cookie
+  _generation++;
+  _cookies.clear();
+}
+```
+
 - 为通用组件、字段和常量写注释时，用简短的中文说明核心功能，避免限定具体页面或调用场景，如：
 
 ```dart
