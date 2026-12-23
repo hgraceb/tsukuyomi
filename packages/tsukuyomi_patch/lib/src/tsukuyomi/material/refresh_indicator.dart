@@ -50,35 +50,20 @@ class PatchedRefreshIndicator extends RefreshIndicator {
 }
 
 class PatchedRefreshIndicatorState extends RefreshIndicatorState {
-  double _pixels = 0.0;
-
-  void _onScroll() {
-    final position = widget.scrollController.position;
-    // 如果正处于被拖动状态并且指示器正在显示
-    if ((_status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed) && _positionController.value > 0) {
-      _handleScrollNotification(
-        ScrollUpdateNotification(
-          context: context,
-          scrollDelta: position.pixels - _pixels,
-          dragDetails: DragUpdateDetails(globalPosition: Offset.zero), // 传递任意非空值避免命中开始刷新的条件导致上下拖动时意外开始刷新
-          metrics: position.copyWith(pixels: 0, minScrollExtent: 0, maxScrollExtent: 0), // 修改位置参数避免命中取消刷新的条件导致上下拖动时意外取消刷新
-        ),
-      );
-      // 禁用其他滚动
-      position.correctBy(_pixels - position.pixels);
-    }
-    // 保存当前滚动位置
-    _pixels = position.pixels;
-  }
-
   @override
-  void _show() {
-    // 惯性滚动时沿用松手时的刷新阈值，主动调用 show() 时不检查拖动距离
-    if (_status == RefreshIndicatorStatus.armed && _positionController.value < 1.0) {
-      _dismiss(RefreshIndicatorStatus.canceled);
-    } else {
-      super._show();
+  bool _handleScrollNotification(ScrollNotification notification) {
+    final dragging = _status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed;
+    if (dragging && notification is ScrollUpdateNotification && widget.notificationPredicate(notification)) {
+      // 开始惯性滚动时，按松手时的下拉距离判断是否刷新
+      if (notification.dragDetails == null) {
+        return super._handleScrollNotification(ScrollEndNotification(metrics: notification.metrics, context: context));
+      }
+      // 指示器收回前，抵消列表的滚动位移
+      if (_positionController.value > 0.0) {
+        widget.scrollController.position.correctBy(-notification.scrollDelta!);
+      }
     }
+    return super._handleScrollNotification(notification);
   }
 
   @override
@@ -111,26 +96,5 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
   @override
   PatchedRefreshIndicator get widget {
     return super.widget as PatchedRefreshIndicator;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    widget.scrollController.removeListener(_onScroll);
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant PatchedRefreshIndicator oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.scrollController != oldWidget.scrollController) {
-      oldWidget.scrollController.removeListener(_onScroll);
-      widget.scrollController.addListener(_onScroll);
-    }
   }
 }

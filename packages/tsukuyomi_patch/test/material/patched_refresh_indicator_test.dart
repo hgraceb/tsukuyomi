@@ -36,41 +36,37 @@ void main() {
     expect(refreshCount, 1);
   });
 
-  testWidgets('A ballistic update after retreat cancels the armed indicator', (tester) async {
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
-    var refreshCount = 0;
-    await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
+  for (final remaining in [165.0, 150.0, 120.0, 50.0, 0.0]) {
+    for (final frame in [8, 16]) {
+      testWidgets('A fling uses the drag distance at release: remaining=$remaining, frame=${frame}ms', (tester) async {
+        final controller = ScrollController();
+        addTearDown(controller.dispose);
+        var refreshCount = 0;
+        await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
 
-    final context = tester.element(find.byType(ListView));
-    void update(double delta, {required bool dragging}) {
-      ScrollUpdateNotification(
-        context: context,
-        metrics: controller.position,
-        scrollDelta: delta,
-        dragDetails: dragging ? DragUpdateDetails(globalPosition: Offset.zero) : null,
-      ).dispatch(context);
+        final gesture = await tester.startGesture(const Offset(200.0, 100.0));
+        await gesture.moveBy(const Offset(0.0, 240.0));
+        await tester.pump();
+
+        // 快速上滑并立即松手，让列表进入惯性滚动
+        final delta = Offset(0.0, (remaining - 240.0) / 5);
+        var time = const Duration(milliseconds: 100);
+        for (var i = 0; i < 5; i++) {
+          time += const Duration(milliseconds: 8);
+          await gesture.moveBy(delta, timeStamp: time);
+          await tester.pump(const Duration(milliseconds: 8));
+        }
+        await gesture.up(timeStamp: time);
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: frame));
+        await tester.pumpAndSettle();
+
+        final threshold = controller.position.viewportDimension * 0.25;
+        expect(refreshCount, remaining >= threshold ? 1 : 0);
+        expect(find.byType(RefreshProgressIndicator), findsNothing);
+      });
     }
-
-    // 刷新阈值为 150，分别模拟回退后指示器仍不透明、半透明和完全收回
-    for (final remaining in [120.0, 50.0, 0.0]) {
-      ScrollStartNotification(
-        context: context,
-        metrics: controller.position,
-        dragDetails: DragStartDetails(),
-      ).dispatch(context);
-      update(-200.0, dragging: true);
-      await tester.pump();
-      update(200.0 - remaining, dragging: true);
-      await tester.pump();
-
-      // 模拟回弹产生的不带拖动详情的滚动通知
-      update(0.0, dragging: false);
-      await tester.pumpAndSettle();
-      expect(refreshCount, 0, reason: 'Remaining drag offset: $remaining');
-      expect(find.byType(RefreshProgressIndicator), findsNothing);
-    }
-  });
+  }
 
   testWidgets('Calling show without dragging still refreshes once', (tester) async {
     final controller = ScrollController();
@@ -83,6 +79,28 @@ void main() {
     await tester.pumpAndSettle();
     await refresh;
     expect(refreshCount, 1);
+  });
+
+  testWidgets('Calling show during a partial drag starts a new refresh each time', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    var refreshCount = 0;
+    await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
+
+    final state = tester.state<PatchedRefreshIndicatorState>(find.byType(PatchedRefreshIndicator));
+    for (var i = 1; i <= 2; i++) {
+      final gesture = await tester.startGesture(const Offset(200.0, 100.0));
+      await gesture.moveBy(const Offset(0.0, 120.0));
+      await tester.pump();
+      final refresh = state.show();
+      await tester.pumpAndSettle();
+      await refresh;
+      expect(refreshCount, i);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(refreshCount, i);
+    }
   });
 }
 
