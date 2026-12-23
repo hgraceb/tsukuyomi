@@ -11,9 +11,6 @@ import 'package:tsukuyomi/source/network/source_verification_interceptor.dart';
 import 'package:tsukuyomi_eval/tsukuyomi_eval.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
-// 使用弱引用持有漫画源对应的网络请求器，避免多次请求导致网络请求器内部包含无法通过 Isolate 传递的数据
-final _clients = Expando<Dio>();
-
 extension on Interceptors {
   void addOnce<T extends Interceptor>(T interceptor) {
     if (whereType<T>().isEmpty) add(interceptor);
@@ -54,9 +51,6 @@ class IsolateDioHttpSource extends DioHttpSource {
 
   @override
   late final baseUrl = delegate.get('baseUrl');
-
-  @override
-  Dio get client => _clients[this] ??= newClient();
 
   @protected
   Future<T> isolate<T>(FutureOr<T> Function() callback) async {

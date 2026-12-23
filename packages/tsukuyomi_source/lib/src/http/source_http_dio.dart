@@ -16,8 +16,6 @@ import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 abstract class DioHttpSource extends HttpSource {
   DioHttpSource();
 
-  late final Dio client;
-
   // TODO 修改唯一标识生成方式
   @override
   late final id = name.hashCode;
