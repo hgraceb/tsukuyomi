@@ -6,12 +6,19 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsukuyomi/constants/constants.dart';
+import 'package:tsukuyomi/source/network/source_retry_interceptor.dart';
+import 'package:tsukuyomi/source/network/source_verification_interceptor.dart';
 import 'package:tsukuyomi_eval/tsukuyomi_eval.dart';
-import 'package:tsukuyomi_html/dom.dart';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
 // 使用弱引用持有漫画源对应的网络请求器，避免多次请求导致网络请求器内部包含无法通过 Isolate 传递的数据
 final _clients = Expando<Dio>();
+
+extension on Interceptors {
+  void addOnce<T extends Interceptor>(T interceptor) {
+    if (whereType<T>().isEmpty) add(interceptor);
+  }
+}
 
 class IsolateDioHttpSource extends DioHttpSource {
   IsolateDioHttpSource({required this.delegate, required this.preferences}) {
@@ -66,38 +73,10 @@ class IsolateDioHttpSource extends DioHttpSource {
 
   @override
   Dio newClient([Dio? client]) {
-    final newClient = client ?? Dio(options);
-    final needsRetryInterceptor = delegate.has('getReplaceHeaders') && newClient.interceptors.whereType<DioHttpSourceInterceptor>().isEmpty;
-    if (needsRetryInterceptor) newClient.interceptors.add(DioHttpSourceInterceptor(newClient, getReplaceHeaders));
-    return newClient;
-  }
-
-  @override
-  Future<dynamic> fetchJson(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) {
-    // 每次请求数据时都优先创建新的网络请求器，避免多次请求导致网络请求器内部包含无法通过 Isolate 传递的数据
-    return super.fetchJson(url, client: newClient(client), method: method, headers: headers, data: data);
-  }
-
-  @override
-  Future<Document> fetchHtml(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) {
-    return super.fetchHtml(url, client: newClient(client), method: method, headers: headers, data: data);
-  }
-
-  @override
-  Future<HttpSourceBytes> fetchBytes(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) {
-    return super.fetchBytes(url, client: newClient(client), method: method, headers: headers, data: data);
-  }
-
-  @override
-  Future<SourceProtoMessage> fetchProto(
-    String url,
-    SourceProtoFields fields, {
-    Dio? client,
-    String? method,
-    Map<String, String>? headers,
-    Object? data
-  }) {
-    return super.fetchProto(url, fields, client: newClient(client), method: method, headers: headers, data: data);
+    final dio = client ?? Dio(options);
+    dio.interceptors.addOnce(const SourceVerificationInterceptor());
+    if (delegate.has('getReplaceHeaders')) dio.interceptors.addOnce(SourceRetryInterceptor(dio, getReplaceHeaders));
+    return dio;
   }
 
   @override

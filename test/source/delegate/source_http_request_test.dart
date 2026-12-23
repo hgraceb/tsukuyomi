@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart'; // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,8 +10,7 @@ import 'package:sqflite_common/sqflite.dart'; // ignore: depend_on_referenced_pa
 import 'package:sqflite_common/src/factory.dart'; // ignore: depend_on_referenced_packages, implementation_imports
 import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
 import 'package:tsukuyomi/extension/extension.dart';
-import 'package:tsukuyomi/source/declaration/declaration.dart';
-import 'package:tsukuyomi/source/delegate/source_http.dart';
+import 'package:tsukuyomi/source/source.dart';
 import 'package:tsukuyomi_eval/src/declaration/declaration.dart';
 import 'package:tsukuyomi_eval/src/resolver.dart';
 import 'package:tsukuyomi_eval/tsukuyomi_eval.dart';
@@ -216,6 +217,23 @@ void main() {
     expect(server.requests, hasLength(1));
   });
 
+  test('Reusing a Dio client keeps its interceptors and installs the source interceptors once', () async {
+    final server = await serve(body: [8, 42], contentType: 'application/x-protobuf');
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", retry: true);
+    final preserved = await compute((IsolateDioHttpSource source) async {
+      final client = Dio(BaseOptions(baseUrl: source.baseUrl));
+      final existing = InterceptorsWrapper();
+      client.interceptors.add(existing);
+      await source.fetchBytes('/bytes', client: client);
+      final interceptors = client.interceptors.toList();
+      await source.fetchProto('/proto', {}, client: client);
+      client.close();
+      return interceptors.contains(existing) && listEquals(interceptors, client.interceptors);
+    }, source);
+    expect(preserved, isTrue);
+    expect(server.requests.map((request) => request.uri.path), ['/bytes', '/bytes', '/proto', '/proto']);
+  });
+
   test('Existing GET and bodyless POST and PUT requests keep their behavior', () async {
     final server = await serve(body: [], contentType: 'application/octet-stream');
     final source = await loadRequestSource(server.baseUrl, '''
@@ -227,6 +245,32 @@ void main() {
     expect((await source.getMangaDetails(manga)).chapters, isEmpty);
     expect(server.requests.map((request) => request.method), ['GET', 'POST', 'PUT']);
     expect(server.requests.every((request) => request.body.isEmpty), isTrue);
+  });
+
+  for (final status in [200, 403]) {
+    test('Verification responses ($status) stop before JSON parsing and script retries', () async {
+      final server = await serve(
+        body: utf8.encode('<html>verification</html>'),
+        contentType: 'text/html',
+        firstStatusCode: status,
+        headers: {'cf-mitigated': 'challenge'},
+      );
+      final source = await loadRequestSource(server.baseUrl, '''
+    await fetchJson('/search?token=private');
+    throw 'unexpected success';
+''', retry: true);
+      final verification = isA<SourceVerificationRequired>().having((e) => e.requestOptions.path, 'site', server.baseUrl);
+      await expectLater(source.getMangaDetails(manga), throwsA(verification.having((e) => e.response, 'response', isNull)));
+      expect(server.requests, hasLength(1));
+    });
+  }
+
+  test('A plain 403 preserves the original HTTP error', () async {
+    final server = await serve(body: utf8.encode('<html>forbidden</html>'), contentType: 'text/html', firstStatusCode: 403);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
+    final forbidden = isA<DioException>().having((e) => e.response?.statusCode, 'status', 403);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page.png')), throwsA(forbidden));
+    expect(server.requests, hasLength(1));
   });
 
   for (final contentType in ['application/json', 'application/x-www-form-urlencoded']) {
@@ -340,13 +384,19 @@ main() => Example();
   return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance());
 }
 
-Future<RequestServer> serve({required List<int> body, required String contentType, int? firstStatusCode}) async {
+Future<RequestServer> serve({
+  required List<int> body,
+  required String contentType,
+  int? firstStatusCode,
+  Map<String, String> headers = const {},
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final result = RequestServer(server);
   final subscription = server.listen((request) async {
     final data = await request.fold(<int>[], (data, chunk) => data..addAll(chunk));
     result.requests.add((method: request.method, uri: request.uri, headers: request.headers, body: data));
     request.response.statusCode = result.requests.length == 1 ? firstStatusCode ?? 200 : 200;
+    headers.forEach(request.response.headers.set);
     request.response.headers.contentType = ContentType.parse(contentType);
     request.response.contentLength = body.length;
     request.response.add(body);

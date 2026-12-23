@@ -56,24 +56,24 @@ abstract class DioHttpSource extends HttpSource {
 
   @override
   Future<dynamic> fetchJson(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) async {
-    client ??= this.client;
-    final response = await client.request(url, data: data, options: buildOptions(method, headers));
+    final dio = newClient(client);
+    final response = await dio.request(url, data: data, options: buildOptions(method, headers));
     // Dio 默认的转换器根据响应头数据可能会自动转换一次 JSON 格式数据
     return response.data is String ? parseJson(response.data) : response.data;
   }
 
   @override
   Future<Document> fetchHtml(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) async {
-    client ??= this.client;
-    final response = await client.request(url, data: data, options: buildOptions(method, headers));
+    final dio = newClient(client);
+    final response = await dio.request(url, data: data, options: buildOptions(method, headers));
     return parseHtml(response.data);
   }
 
   @override
   Future<HttpSourceBytes> fetchBytes(String url, {Dio? client, String? method, Map<String, String>? headers, Object? data}) async {
-    client ??= this.client;
+    final dio = newClient(client);
     final options = buildOptions(method, headers).copyWith(responseType: ResponseType.bytes);
-    final response = await client.request<List<int>>(url, data: data, options: options);
+    final response = await dio.request<List<int>>(url, data: data, options: options);
     final statusCode = response.statusCode ?? -1;
     final responseHeaders = response.headers;
     final contentTypeHeader = responseHeaders[Headers.contentTypeHeader]?.firstOrNull;
@@ -97,7 +97,6 @@ abstract class DioHttpSource extends HttpSource {
     Map<String, String>? headers,
     Object? data,
   }) async {
-    client ??= this.client;
     final bytes = await fetchBytes(url, client: client, method: method, headers: headers, data: data);
     return parseProto(bytes.data, fields);
   }
