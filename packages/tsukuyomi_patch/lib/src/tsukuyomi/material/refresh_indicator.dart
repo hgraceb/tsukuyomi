@@ -50,37 +50,27 @@ class PatchedRefreshIndicator extends RefreshIndicator {
 }
 
 class PatchedRefreshIndicatorState extends RefreshIndicatorState {
-  double _pixels = 0.0;
-
-  void _onScroll() {
-    final position = widget.scrollController.position;
-    // 如果正处于被拖动状态并且指示器正在显示
-    if ((_status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed) && _positionController.value > 0) {
-      _handleScrollNotification(
-        ScrollUpdateNotification(
-          context: context,
-          scrollDelta: position.pixels - _pixels,
-          dragDetails: DragUpdateDetails(globalPosition: Offset.zero), // 传递任意非空值避免命中开始刷新的条件导致上下拖动时意外开始刷新
-          metrics: position.copyWith(pixels: 0, minScrollExtent: 0, maxScrollExtent: 0), // 修改位置参数避免命中取消刷新的条件导致上下拖动时意外取消刷新
-        ),
-      );
-      // 禁用其他滚动
-      position.correctBy(_pixels - position.pixels);
-    }
-    // 保存当前滚动位置
-    _pixels = position.pixels;
-  }
-
   @override
-  void _show() {
-    final position = _positionController.value;
-    if (0.0 < position && position < 1.0 / _kDragSizeFactorLimit) {
-      // 如果指示器在可刷新范围外
-      _dismiss(RefreshIndicatorStatus.canceled);
-    } else {
-      // 如果指示器在可刷新范围内
-      super._show();
+  bool _handleScrollNotification(ScrollNotification notification) {
+    final dragging = _status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed;
+    if (dragging && widget.notificationPredicate(notification)) {
+      // 松手后即使进入惯性滚动，也按最后一次拖动的位置判断
+      if (notification is OverscrollNotification && notification.dragDetails == null) return false;
+      final ballistic = notification is ScrollUpdateNotification && notification.dragDetails == null;
+      if (ballistic || notification is ScrollEndNotification) {
+        if (_status == RefreshIndicatorStatus.armed) {
+          _show();
+        } else {
+          _dismiss(RefreshIndicatorStatus.canceled);
+        }
+        return false;
+      }
+      // 指示器收回前，抵消列表的滚动位移
+      if (notification is ScrollUpdateNotification && _positionController.value > 0.0) {
+        widget.scrollController.position.correctBy(-notification.scrollDelta!);
+      }
     }
+    return super._handleScrollNotification(notification);
   }
 
   @override
@@ -101,38 +91,17 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     // }
     // ```
     _positionController.value = clampDouble(newValue, 0.0, 1.0);
-    final valueAlpha = (_valueColor.value!.a * 255.0).round().clamp(0, 255);
-    final effectiveAlpha = (_effectiveValueColor.a * 255.0).round().clamp(0, 255);
-    if (_status == RefreshIndicatorStatus.drag && valueAlpha == effectiveAlpha) {
-      _status = RefreshIndicatorStatus.armed;
-      widget.onStatusChange?.call(_status);
-    }
+
+    // 拉到指示器刷新时的停留位置即可刷新，推回该位置上方则取消
+    final status = _positionFactor.value >= 1.0 ? RefreshIndicatorStatus.armed : RefreshIndicatorStatus.drag;
+    if (_status == status) return;
+    _status = status;
+    widget.onStatusChange?.call(status);
     // endregion Tsukuyomi
   }
 
   @override
   PatchedRefreshIndicator get widget {
     return super.widget as PatchedRefreshIndicator;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    widget.scrollController.removeListener(_onScroll);
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant PatchedRefreshIndicator oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.scrollController != oldWidget.scrollController) {
-      oldWidget.scrollController.removeListener(_onScroll);
-      widget.scrollController.addListener(_onScroll);
-    }
   }
 }

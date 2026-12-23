@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -56,18 +55,7 @@ class _MangaPageRefreshIndicator extends ConsumerStatefulWidget {
 }
 
 class _MangaPageRefreshIndicatorState extends ConsumerState<_MangaPageRefreshIndicator> {
-  Future<void>? _refreshIndicatorFuture;
   final _refreshIndicatorKey = GlobalKey<TsukuyomiRefreshIndicatorState>();
-
-  Future<void> _refresh() async {
-    if (_refreshIndicatorFuture != null) return _refreshIndicatorFuture;
-    final completer = Completer<void>();
-    _refreshIndicatorFuture = completer.future;
-    _refreshIndicatorKey.currentState?.show();
-    await widget.controller.refreshChapters();
-    _refreshIndicatorFuture = null;
-    completer.complete();
-  }
 
   @override
   void initState() {
@@ -77,7 +65,7 @@ class _MangaPageRefreshIndicatorState extends ConsumerState<_MangaPageRefreshInd
     subscription = ref.listenManual(widget.provider, (previous, next) {
       final chapters = next.unwrapPrevious().valueOrNull?.chapters;
       if (chapters == null) return;
-      if (chapters.isEmpty) _refresh();
+      if (chapters.isEmpty) _refreshIndicatorKey.currentState?.show();
       subscription.close();
     });
   }
@@ -87,7 +75,7 @@ class _MangaPageRefreshIndicatorState extends ConsumerState<_MangaPageRefreshInd
     return TsukuyomiRefreshIndicator(
       key: _refreshIndicatorKey,
       builder: widget.builder,
-      onRefresh: _refresh,
+      onRefresh: widget.controller.refreshChapters,
     );
   }
 }
