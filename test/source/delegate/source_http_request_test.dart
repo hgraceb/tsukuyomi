@@ -265,6 +265,21 @@ void main() {
     });
   }
 
+  test('Verification after redirects keeps the original request origin', () async {
+    final site = await serve(
+      body: utf8.encode('<html>verification</html>'),
+      contentType: 'text/html',
+      redirects: {'/next': '/verify?token=private'},
+      headers: {'cf-mitigated': 'challenge'},
+    );
+    final server = await serve(body: [], contentType: 'text/html', redirects: {'/page': '${site.baseUrl}/next'});
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", retry: true);
+    final verification = isA<SourceVerificationRequired>().having((e) => e.requestOptions.path, 'site', server.baseUrl);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page')), throwsA(verification));
+    expect(server.requests, hasLength(1));
+    expect(site.requests.map((request) => request.uri.path), ['/next', '/verify']);
+  });
+
   test('A plain 403 preserves the original HTTP error', () async {
     final server = await serve(body: utf8.encode('<html>forbidden</html>'), contentType: 'text/html', firstStatusCode: 403);
     final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
@@ -389,12 +404,17 @@ Future<RequestServer> serve({
   required String contentType,
   int? firstStatusCode,
   Map<String, String> headers = const {},
+  Map<String, String> redirects = const {},
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final result = RequestServer(server);
   final subscription = server.listen((request) async {
     final data = await request.fold(<int>[], (data, chunk) => data..addAll(chunk));
     result.requests.add((method: request.method, uri: request.uri, headers: request.headers, body: data));
+    if (redirects[request.uri.path] case final location?) {
+      await request.response.redirect(Uri.parse(location));
+      return;
+    }
     request.response.statusCode = result.requests.length == 1 ? firstStatusCode ?? 200 : 200;
     headers.forEach(request.response.headers.set);
     request.response.headers.contentType = ContentType.parse(contentType);
