@@ -52,6 +52,27 @@ void main() {
     expect(refreshCount, 1);
   });
 
+  for (final distance in [90.0, 100.0]) {
+    testWidgets('Inertial overscroll does not change the refresh decision: distance=$distance', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      var refreshCount = 0;
+      await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
+
+      final gesture = await tester.startGesture(const Offset(200.0, 100.0));
+      await gesture.moveBy(Offset(0.0, distance));
+      await tester.pump();
+
+      // 模拟滚动结束前的惯性越界，不能计入手指下拉的距离
+      final context = tester.element(find.byType(Scrollable));
+      OverscrollNotification(metrics: controller.position, context: context, overscroll: -20.0).dispatch(context);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(refreshCount, distance >= 100.0 ? 1 : 0);
+    });
+  }
+
   // 视口高 600，下拉 100 时指示器到达刷新停留位置
   for (final remaining in [165.0, 120.0, 100.0, 99.0, 50.0, 0.0]) {
     for (final frame in [8, 16]) {

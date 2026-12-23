@@ -55,6 +55,7 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     final dragging = _status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed;
     if (dragging && widget.notificationPredicate(notification)) {
       // 松手后即使进入惯性滚动，也按最后一次拖动的位置判断
+      if (notification is OverscrollNotification && notification.dragDetails == null) return false;
       final ballistic = notification is ScrollUpdateNotification && notification.dragDetails == null;
       if (ballistic || notification is ScrollEndNotification) {
         if (_status == RefreshIndicatorStatus.armed) {
