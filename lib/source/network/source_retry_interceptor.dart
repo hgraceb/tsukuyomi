@@ -16,9 +16,9 @@ typedef InterceptorResolve = void Function(Response response);
 /// 拦截器直接返回最终错误
 typedef InterceptorReject = void Function(DioException error);
 
-/// 使用 Dio 作为请求器的网络漫画源重试拦截器
-class DioHttpSourceInterceptor extends Interceptor {
-  DioHttpSourceInterceptor(this.dio, this.getReplaceHeaders);
+/// 根据图源返回的替换请求头重试请求
+class SourceRetryInterceptor extends Interceptor {
+  SourceRetryInterceptor(this.dio, this.getReplaceHeaders);
 
   /// 网络的请求器
   final Dio dio;

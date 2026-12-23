@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart'; // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,8 +10,7 @@ import 'package:sqflite_common/sqflite.dart'; // ignore: depend_on_referenced_pa
 import 'package:sqflite_common/src/factory.dart'; // ignore: depend_on_referenced_packages, implementation_imports
 import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
 import 'package:tsukuyomi/extension/extension.dart';
-import 'package:tsukuyomi/source/declaration/declaration.dart';
-import 'package:tsukuyomi/source/delegate/source_http.dart';
+import 'package:tsukuyomi/source/source.dart';
 import 'package:tsukuyomi_eval/src/declaration/declaration.dart';
 import 'package:tsukuyomi_eval/src/resolver.dart';
 import 'package:tsukuyomi_eval/tsukuyomi_eval.dart';
@@ -114,7 +115,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [1, 2, 3], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     const image = HttpSourceImage(url: '/page.png', extra: 'request parameter');
     await useTemporaryCache();
     final cache = TsukuyomiCacheManager(source, image);
@@ -134,7 +135,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [1, 2, 3], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     await expectLater(source.getRepaintedImageBytes(const HttpSourceImage(url: '/page.png')), throwsException);
   });
 
@@ -164,7 +165,7 @@ void main() {
   }
 ''';
     final server = await serve(body: [0, 1], contentType: 'image/png');
-    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", imageMethods: imageMethods);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", methods: imageMethods);
     final replaced = await source.getImageBytes(const HttpSourceImage(url: '/page', extra: 'original'));
     final cleared = await source.getImageBytes(const HttpSourceImage(url: '/raw', extra: 'original'));
     expect(replaced.extra, 'new seed');
@@ -198,6 +199,41 @@ void main() {
     expect(request.body, [8, 7]);
   });
 
+  test('A Protobuf response triggers the header replacement callback only once', () async {
+    const methods = '''
+  int checks = 0;
+  Future<Map<String, String>> getReplaceHeaders(dynamic response) async {
+    checks++;
+    return <String, String>{};
+  }
+''';
+    final server = await serve(body: [8, 42], contentType: 'application/x-protobuf');
+    final source = await loadRequestSource(server.baseUrl, '''
+    await fetchProto('/viewer', {'id': SourceProtoField.optionalInt32(1)});
+    final chapter = HttpSourceChapter(url: '/chapter', name: checks.toString());
+    return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: [chapter]);
+''', methods: methods);
+    expect((await source.getMangaDetails(manga)).chapters.single.name, '1');
+    expect(server.requests, hasLength(1));
+  });
+
+  test('Reusing a Dio client keeps its interceptors and installs the source interceptors once', () async {
+    final server = await serve(body: [8, 42], contentType: 'application/x-protobuf');
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", retry: true);
+    final preserved = await compute((IsolateDioHttpSource source) async {
+      final client = Dio(BaseOptions(baseUrl: source.baseUrl));
+      final existing = InterceptorsWrapper();
+      client.interceptors.add(existing);
+      await source.fetchBytes('/bytes', client: client);
+      final interceptors = client.interceptors.toList();
+      await source.fetchProto('/proto', {}, client: client);
+      client.close();
+      return interceptors.contains(existing) && listEquals(interceptors, client.interceptors);
+    }, source);
+    expect(preserved, isTrue);
+    expect(server.requests.map((request) => request.uri.path), ['/bytes', '/bytes', '/proto', '/proto']);
+  });
+
   test('Existing GET and bodyless POST and PUT requests keep their behavior', () async {
     final server = await serve(body: [], contentType: 'application/octet-stream');
     final source = await loadRequestSource(server.baseUrl, '''
@@ -209,6 +245,47 @@ void main() {
     expect((await source.getMangaDetails(manga)).chapters, isEmpty);
     expect(server.requests.map((request) => request.method), ['GET', 'POST', 'PUT']);
     expect(server.requests.every((request) => request.body.isEmpty), isTrue);
+  });
+
+  for (final status in [200, 403]) {
+    test('Verification responses ($status) stop before JSON parsing and script retries', () async {
+      final server = await serve(
+        body: utf8.encode('<html>verification</html>'),
+        contentType: 'text/html',
+        firstStatusCode: status,
+        headers: {'cf-mitigated': 'challenge'},
+      );
+      final source = await loadRequestSource(server.baseUrl, '''
+    await fetchJson('/search?token=private');
+    throw 'unexpected success';
+''', retry: true);
+      final verification = isA<SourceVerificationRequired>().having((e) => e.requestOptions.path, 'site', server.baseUrl);
+      await expectLater(source.getMangaDetails(manga), throwsA(verification.having((e) => e.response, 'response', isNull)));
+      expect(server.requests, hasLength(1));
+    });
+  }
+
+  test('Verification after redirects keeps the original request origin', () async {
+    final site = await serve(
+      body: utf8.encode('<html>verification</html>'),
+      contentType: 'text/html',
+      redirects: {'/next': '/verify?token=private'},
+      headers: {'cf-mitigated': 'challenge'},
+    );
+    final server = await serve(body: [], contentType: 'text/html', redirects: {'/page': '${site.baseUrl}/next'});
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';", retry: true);
+    final verification = isA<SourceVerificationRequired>().having((e) => e.requestOptions.path, 'site', server.baseUrl);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page')), throwsA(verification));
+    expect(server.requests, hasLength(1));
+    expect(site.requests.map((request) => request.uri.path), ['/next', '/verify']);
+  });
+
+  test('A plain 403 preserves the original HTTP error', () async {
+    final server = await serve(body: utf8.encode('<html>forbidden</html>'), contentType: 'text/html', firstStatusCode: 403);
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
+    final forbidden = isA<DioException>().having((e) => e.response?.statusCode, 'status', 403);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page.png')), throwsA(forbidden));
+    expect(server.requests, hasLength(1));
   });
 
   for (final contentType in ['application/json', 'application/x-www-form-urlencoded']) {
@@ -283,7 +360,7 @@ class _CacheDatabase extends Fake implements Database {
   Future<void> close() async {}
 }
 
-Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String imageMethods = ''}) async {
+Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String methods = ''}) async {
   final replacement = retry
       ? '''
   Future<Map<String, String>> getReplaceHeaders(dynamic response) async {
@@ -303,7 +380,7 @@ class Example extends HttpSource {
   Map<String, String> getRequestHeaders() => {'Referer': baseUrl, 'X-Source': 'default'};
 
 $replacement
-$imageMethods
+$methods
 
   Future<HttpSourceMangaDetails> getMangaDetails(HttpSourceManga manga) async {
 $request
@@ -322,13 +399,24 @@ main() => Example();
   return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance());
 }
 
-Future<RequestServer> serve({required List<int> body, required String contentType, int? firstStatusCode}) async {
+Future<RequestServer> serve({
+  required List<int> body,
+  required String contentType,
+  int? firstStatusCode,
+  Map<String, String> headers = const {},
+  Map<String, String> redirects = const {},
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final result = RequestServer(server);
   final subscription = server.listen((request) async {
     final data = await request.fold(<int>[], (data, chunk) => data..addAll(chunk));
     result.requests.add((method: request.method, uri: request.uri, headers: request.headers, body: data));
+    if (redirects[request.uri.path] case final location?) {
+      await request.response.redirect(Uri.parse(location));
+      return;
+    }
     request.response.statusCode = result.requests.length == 1 ? firstStatusCode ?? 200 : 200;
+    headers.forEach(request.response.headers.set);
     request.response.headers.contentType = ContentType.parse(contentType);
     request.response.contentLength = body.length;
     request.response.add(body);
