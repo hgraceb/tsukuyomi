@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 part 'package:tsukuyomi_patch/src/flutter/material/refresh_indicator.dart';
 
@@ -50,6 +51,41 @@ class PatchedRefreshIndicator extends RefreshIndicator {
 }
 
 class PatchedRefreshIndicatorState extends RefreshIndicatorState {
+  /// 刷新图标明暗过渡
+  late final _feedback = AnimationController(vsync: this)..addListener(_updateIndicator);
+
+  /// 拖动停止后继续更新图标颜色
+  void _updateIndicator() {
+    if (_status != null) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _feedback.dispose();
+    super.dispose();
+  }
+
+  @override
+  void _setupColorTween() {
+    final color = widget.color ?? Theme.of(context).colorScheme.primary;
+    final dimmed = color.withValues(alpha: color.a * 0.3);
+    _valueColor = _feedback.drive(ColorTween(begin: dimmed, end: color));
+  }
+
+  @override
+  bool _shouldStart(ScrollNotification notification) {
+    if (!super._shouldStart(notification)) return false;
+    _feedback.reset();
+    return true;
+  }
+
+  @override
+  Future<void> show({bool atTop = true}) {
+    // 主动刷新直接显示原色，不提示松手
+    _feedback.value = 1.0;
+    return super.show(atTop: atTop);
+  }
+
   @override
   bool _handleScrollNotification(ScrollNotification notification) {
     final dragging = _status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed;
@@ -93,9 +129,12 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     _positionController.value = clampDouble(newValue, 0.0, 1.0);
 
     // 拉到指示器刷新时的停留位置即可刷新，推回该位置上方则取消
-    final status = _positionFactor.value >= 1.0 ? RefreshIndicatorStatus.armed : RefreshIndicatorStatus.drag;
+    final armed = _positionFactor.value >= 1.0;
+    final status = armed ? RefreshIndicatorStatus.armed : RefreshIndicatorStatus.drag;
     if (_status == status) return;
     _status = status;
+    if (armed) unawaited(HapticFeedback.selectionClick());
+    _feedback.animateTo(armed ? 1.0 : 0.0, duration: const Duration(milliseconds: 300), curve: const _RefreshCurve());
     widget.onStatusChange?.call(status);
     // endregion Tsukuyomi
   }
@@ -104,4 +143,12 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
   PatchedRefreshIndicator get widget {
     return super.widget as PatchedRefreshIndicator;
   }
+}
+
+/// 刷新插值曲线
+class _RefreshCurve extends Curve {
+  const _RefreshCurve();
+
+  @override
+  double transformInternal(double t) => (1.0 - math.cos(math.pi * t)) / 2.0;
 }

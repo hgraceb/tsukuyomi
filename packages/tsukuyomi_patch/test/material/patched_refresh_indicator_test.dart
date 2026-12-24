@@ -1,8 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsukuyomi_patch/material.dart';
 
 void main() {
+  testWidgets('The indicator fades both ways and vibrates each time the drag reaches the threshold', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final haptics = _recordHaptics(tester);
+    await _pumpIndicator(tester, controller: controller, onRefresh: () async {});
+
+    final gesture = await tester.startGesture(const Offset(200.0, 100.0));
+    await gesture.moveBy(const Offset(0.0, 80.0));
+    await tester.pump();
+    expect(_indicatorOpacity(tester), closeTo(0.3, 0.01));
+    expect(haptics, isEmpty);
+
+    await gesture.moveBy(const Offset(0.0, 20.0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(_indicatorOpacity(tester), closeTo(0.40, 0.01));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(_indicatorOpacity(tester), closeTo(0.65, 0.01));
+    await gesture.moveBy(const Offset(0.0, 10.0));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_indicatorOpacity(tester), 1.0);
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+    await gesture.moveBy(const Offset(0.0, -20.0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_indicatorOpacity(tester), closeTo(0.65, 0.01));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_indicatorOpacity(tester), closeTo(0.3, 0.01));
+    expect(haptics, hasLength(1));
+
+    await gesture.moveBy(const Offset(0.0, 20.0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(haptics, ['HapticFeedbackType.selectionClick', 'HapticFeedbackType.selectionClick']);
+  });
+
   testWidgets('One drag can hide and reopen the indicator without scrolling the list', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
@@ -105,22 +143,30 @@ void main() {
     }
   }
 
-  testWidgets('Calling show without dragging still refreshes once', (tester) async {
+  testWidgets('Calling show refreshes once without drag feedback', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
+    final haptics = _recordHaptics(tester);
     var refreshCount = 0;
     await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
 
     final state = tester.state<PatchedRefreshIndicatorState>(find.byType(PatchedRefreshIndicator));
     final refresh = state.show();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    await tester.pump(const Duration(milliseconds: 85));
+    expect(_indicatorOpacity(tester), 1.0);
     await tester.pumpAndSettle();
     await refresh;
     expect(refreshCount, 1);
+    expect(haptics, isEmpty);
   });
 
   testWidgets('Calling show during a partial drag starts a new refresh each time', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
+    final haptics = _recordHaptics(tester);
     var refreshCount = 0;
     await _pumpIndicator(tester, controller: controller, onRefresh: () async => refreshCount++);
 
@@ -138,7 +184,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(refreshCount, i);
     }
+    expect(haptics, isEmpty);
   });
+}
+
+double _indicatorOpacity(WidgetTester tester) {
+  final opacity = find.descendant(of: find.byType(RefreshProgressIndicator), matching: find.byType(Opacity));
+  return tester.widget<Opacity>(opacity).opacity;
+}
+
+List<String> _recordHaptics(WidgetTester tester) {
+  final haptics = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments as String);
+    return null;
+  });
+  return haptics;
 }
 
 Future<void> _pumpIndicator(WidgetTester tester, {required ScrollController controller, required Future<void> Function() onRefresh}) {
