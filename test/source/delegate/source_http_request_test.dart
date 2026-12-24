@@ -3,13 +3,18 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart'; // ignore: depend_on_referenced_packages
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common/sqflite.dart'; // ignore: depend_on_referenced_packages
 import 'package:sqflite_common/src/factory.dart'; // ignore: depend_on_referenced_packages, implementation_imports
 import 'package:tsukuyomi/core/cache/tsukuyomi_cache_manager.dart';
+import 'package:tsukuyomi/database/database.dart' show DatabaseSource;
 import 'package:tsukuyomi/extension/extension.dart';
+import 'package:tsukuyomi/pages/source/source_repository.dart';
+import 'package:tsukuyomi/pages/source/source_service.dart';
+import 'package:tsukuyomi/providers/providers.dart';
 import 'package:tsukuyomi/source/source.dart';
 import 'package:tsukuyomi_eval/src/declaration/declaration.dart';
 import 'package:tsukuyomi_eval/src/resolver.dart';
@@ -21,6 +26,97 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Cookies survive new isolates and source instances but stay separate by source', () async {
+    final server = await serve(body: [1], contentType: 'image/png', cookies: {'/start': 'id=local; Path=/; HttpOnly'});
+    final preferences = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sourceRepositoryProvider.overrideWithValue(_Sources(server.baseUrl)),
+        sharedPreferencesProvider.overrideWithValue(preferences),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    Future<IsolateDioHttpSource> load(int id) async {
+      final provider = sourceByIdProvider(id);
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+      return await container.read(provider.future) as IsolateDioHttpSource;
+    }
+
+    final source = await load(1);
+    final first = await source.getImageBytes(const HttpSourceImage(url: '/start'));
+    expect(first.responseHeaders['set-cookie'], isNull);
+    const page = HttpSourceImage(url: '/next');
+    await source.getImageBytes(page);
+    final other = await load(2);
+    await other.getImageBytes(page);
+    container.invalidate(sourceByIdProvider(1));
+    final reloaded = await load(1);
+    expect(reloaded, isNot(same(source)));
+    await reloaded.getImageBytes(page);
+    container.read(sourceCookieSessionProvider(1, server.baseUrl)).clear(Uri.parse(server.baseUrl));
+    await source.getImageBytes(page);
+    expect(server.cookies, [null, 'id=local', null, 'id=local', null]);
+    expect(preferences.getKeys().map(preferences.getString), everyElement('{}'));
+  });
+
+  test('Redirects save intermediate cookies and recheck the target path', () async {
+    final server = await serve(
+      body: [1],
+      contentType: 'image/png',
+      cookies: {'/start': 'id=books; Path=/books'},
+      redirects: {'/start': '/books/1', '/books/1': '../image?page=1'},
+    );
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
+    await source.getImageBytes(const HttpSourceImage(url: '/start?old=1'));
+    expect(server.requests.map((r) => r.uri.toString()), ['/start?old=1', '/books/1', '/image?page=1']);
+    expect(server.cookies, [null, 'id=books', null]);
+  });
+
+  test('A cross-site 303 drops the original credentials and POST body', () async {
+    final target = await serve(body: [1], contentType: 'image/png');
+    final server = await serve(
+      body: [],
+      contentType: 'text/plain',
+      redirectStatus: HttpStatus.seeOther,
+      redirects: {'/start': 'http://localhost:${target.server.port}/page'},
+    );
+    final source = await loadRequestSource(server.baseUrl, '''
+    await fetchBytes('/start', method: 'POST', headers: {'Cookie': 'id=script', 'Authorization': 'Bearer test'}, data: 'query');
+    return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: <HttpSourceChapter>[]);
+''');
+    await source.getMangaDetails(manga);
+    expect(server.cookies.single, 'id=script');
+    final next = target.requests.single;
+    expect(next.method, 'GET');
+    expect(next.body, isEmpty);
+    expect(next.headers.value('cookie'), isNull);
+    expect(next.headers.value('authorization'), isNull);
+  });
+
+  test('Session requests respect the redirect limit', () async {
+    final server = await serve(body: [], contentType: 'text/plain', redirects: {'/loop': '/loop'});
+    final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
+    source.options.maxRedirects = 1;
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/loop')), throwsA(isA<DioException>()));
+    expect(server.requests, hasLength(2));
+  });
+
+  test('An ordinary error updates the session and explicit cookies take precedence', () async {
+    final server = await serve(body: [1], contentType: 'image/png', firstStatusCode: 403, cookies: {'/start': 'id=local; Path=/'});
+    final source = await loadRequestSource(server.baseUrl, '''
+    await fetchBytes('/explicit', headers: {'cOoKiE': 'id=script'});
+    await fetchBytes('/automatic');
+    return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: <HttpSourceChapter>[]);
+''');
+    final denied = isA<DioException>().having((e) => e.response?.statusCode, 'status', 403);
+    final error = denied.having((e) => e.response?.headers['set-cookie'], 'cookie', isNull);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/start')), throwsA(error));
+    await source.getMangaDetails(manga);
+    expect(server.cookies, [null, 'id=script', 'id=local']);
   });
 
   test('JSON requests send nested data and merge request headers', () async {
@@ -142,7 +238,12 @@ void main() {
   test('Default image requests pass the page metadata to repainting', () async {
     final server = await serve(body: [0, 1], contentType: 'image/png');
     final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
-    for (final extra in [null, false, 'seed', [1, 0]]) {
+    for (final extra in [
+      null,
+      false,
+      'seed',
+      [1, 0],
+    ]) {
       final imageBytes = await source.getImageBytes(HttpSourceImage(url: '/page.png', extra: extra));
       expect(imageBytes.type, 'png');
       expect(imageBytes.data, [0, 1]);
@@ -290,7 +391,12 @@ void main() {
 
   for (final contentType in ['application/json', 'application/x-www-form-urlencoded']) {
     test('Header replacement retries retain $contentType request bodies', () async {
-      final server = await serve(body: utf8.encode('{"title":"Chapter"}'), contentType: 'application/json', firstStatusCode: 401);
+      final server = await serve(
+        body: utf8.encode('{"title":"Chapter"}'),
+        contentType: 'application/json',
+        firstStatusCode: 401,
+        cookies: {'/chapters': 'id=renewed; Path=/'},
+      );
       final source = await loadRequestSource(server.baseUrl, '''
     final json = await fetchJson(
       '/chapters',
@@ -312,6 +418,7 @@ void main() {
       expect(second.headers.value('x-source'), 'retry');
       expect(first.headers.value('authorization'), isNull);
       expect(second.headers.value('authorization'), 'Bearer renewed');
+      expect(server.cookies, [null, 'id=renewed']);
     });
   }
 }
@@ -360,7 +467,19 @@ class _CacheDatabase extends Fake implements Database {
   Future<void> close() async {}
 }
 
-Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String methods = ''}) async {
+class _Sources extends Fake implements SourceRepository {
+  _Sources(this.baseUrl);
+
+  final String baseUrl;
+
+  @override
+  Future<DatabaseSource> querySourceOrNull(int sourceId) async {
+    final script = requestScript(baseUrl, "    throw 'unused';");
+    return DatabaseSource(id: sourceId, name: 'Example', source: base64.encode(utf8.encode(script)));
+  }
+}
+
+String requestScript(String baseUrl, String request, {bool retry = false, String methods = ''}) {
   final replacement = retry
       ? '''
   Future<Map<String, String>> getReplaceHeaders(dynamic response) async {
@@ -368,12 +487,11 @@ Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {
   }
 '''
       : '';
-  final source =
-      '''
+  return '''
 import 'dart:typed_data';
 import 'package:tsukuyomi_source/tsukuyomi_source.dart';
 
-class Example extends HttpSource {
+class TsukuyomiSource extends HttpSource {
   final String name = 'Example';
   final String baseUrl = '$baseUrl';
 
@@ -389,14 +507,19 @@ $request
   Future<HttpSourceMangaEntries> getMangaEntries(HttpSourceQuery query) => throw 'unused';
   Future<HttpSourceChapterImages> getChapterImages(HttpSourceChapter chapter) => throw 'unused';
 }
-
-main() => Example();
 ''';
+}
+
+Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {bool retry = false, String methods = ''}) async {
+  final script = requestScript(baseUrl, request, retry: retry, methods: methods);
+  final source = '$script\nmain() => TsukuyomiSource();';
   final resolved = await resolve(source, [...dartLibraries, ...evalLibraries]);
   final errors = resolved.errors.where((error) => error.errorCode.errorSeverity.name == 'ERROR');
   expect(errors.map((error) => error.message), isEmpty);
   final instance = await eval(source, libraries: evalLibraries) as ObjInstance;
-  return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance());
+  final session = SourceCookieSession(baseUrl);
+  addTearDown(session.dispose);
+  return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance(), cookies: session.client);
 }
 
 Future<RequestServer> serve({
@@ -404,15 +527,18 @@ Future<RequestServer> serve({
   required String contentType,
   int? firstStatusCode,
   Map<String, String> headers = const {},
+  Map<String, String> cookies = const {},
   Map<String, String> redirects = const {},
+  int redirectStatus = HttpStatus.movedTemporarily,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final result = RequestServer(server);
   final subscription = server.listen((request) async {
     final data = await request.fold(<int>[], (data, chunk) => data..addAll(chunk));
     result.requests.add((method: request.method, uri: request.uri, headers: request.headers, body: data));
+    if (cookies[request.uri.path] case final cookie?) request.response.headers.add('set-cookie', cookie);
     if (redirects[request.uri.path] case final location?) {
-      await request.response.redirect(Uri.parse(location));
+      await request.response.redirect(Uri.parse(location), status: redirectStatus);
       return;
     }
     request.response.statusCode = result.requests.length == 1 ? firstStatusCode ?? 200 : 200;
@@ -437,4 +563,6 @@ class RequestServer {
   final List<({String method, Uri uri, HttpHeaders headers, List<int> body})> requests = [];
 
   String get baseUrl => 'http://127.0.0.1:${server.port}';
+
+  Iterable<String?> get cookies => requests.map((request) => request.headers.value('cookie'));
 }
