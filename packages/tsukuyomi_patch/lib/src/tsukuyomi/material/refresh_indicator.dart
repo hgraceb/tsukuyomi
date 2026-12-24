@@ -51,19 +51,19 @@ class PatchedRefreshIndicator extends RefreshIndicator {
 }
 
 class PatchedRefreshIndicatorState extends RefreshIndicatorState {
-  /// 刷新图标明暗过渡
-  late final _feedback = AnimationController(vsync: this)..addListener(_updateIndicator);
+  /// 刷新图标的明暗过渡
+  late final _opacityController = AnimationController(vsync: this)..addListener(_updateIndicator);
 
   /// 拖动停止后继续更新图标颜色
   void _updateIndicator() {
     if (_status != null) setState(() {});
   }
 
-  /// 刷新图标的下拉进度
+  /// 刷新圆弧的下拉进度
   double _indicatorValue(double progress) {
     if (_dragOffset == 0.0) return RefreshIndicatorState._threeQuarterTween.evaluate(_positionController);
 
-    // 将 Flutter 展开圆弧的进度区间 0.1～0.33 对应到下拉距离的 40%～100%
+    // 将 Flutter 展开圆弧的进度区间 0.1-0.33 对应到下拉距离的 40%-100%
     if (progress <= 0.4) return progress * 0.25;
     if (progress >= 1.0) return 0.33 + (progress - 1.0) * 0.5;
 
@@ -85,29 +85,29 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
 
   @override
   void dispose() {
-    _feedback.dispose();
+    _opacityController.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<void> show({bool atTop = true}) {
+    // 主动刷新直接显示原色，不提示松手
+    _opacityController.value = 1.0;
+    return super.show(atTop: atTop);
   }
 
   @override
   void _setupColorTween() {
     final color = widget.color ?? Theme.of(context).colorScheme.primary;
     final dimmed = color.withValues(alpha: color.a * 0.3);
-    _valueColor = _feedback.drive(ColorTween(begin: dimmed, end: color));
+    _valueColor = _opacityController.drive(ColorTween(begin: dimmed, end: color));
   }
 
   @override
   bool _shouldStart(ScrollNotification notification) {
     if (!super._shouldStart(notification)) return false;
-    _feedback.reset();
+    _opacityController.reset();
     return true;
-  }
-
-  @override
-  Future<void> show({bool atTop = true}) {
-    // 主动刷新直接显示原色，不提示松手
-    _feedback.value = 1.0;
-    return super.show(atTop: atTop);
   }
 
   @override
@@ -158,15 +158,15 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     if (_status == status) return;
     _status = status;
     if (armed) unawaited(HapticFeedback.selectionClick());
-    _feedback.animateTo(armed ? 1.0 : 0.0, duration: const Duration(milliseconds: 300), curve: const _RefreshCurve());
+    _opacityController.animateTo(armed ? 1.0 : 0.0, duration: const Duration(milliseconds: 300), curve: const _RefreshOpacityCurve());
     widget.onStatusChange?.call(status);
     // endregion Tsukuyomi
   }
 }
 
-/// 刷新插值曲线
-class _RefreshCurve extends Curve {
-  const _RefreshCurve();
+/// 刷新图标的透明度曲线
+class _RefreshOpacityCurve extends Curve {
+  const _RefreshOpacityCurve();
 
   @override
   double transformInternal(double t) => (1.0 - math.cos(math.pi * t)) / 2.0;
