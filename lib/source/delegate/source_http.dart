@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tsukuyomi/constants/constants.dart';
-import 'package:tsukuyomi/source/network/source_cookie_adapter.dart';
+import 'package:tsukuyomi/source/network/source_cookie_interceptor.dart';
 import 'package:tsukuyomi/source/network/source_cookie_session.dart';
 import 'package:tsukuyomi/source/network/source_retry_interceptor.dart';
 import 'package:tsukuyomi/source/network/source_verification_interceptor.dart';
@@ -72,9 +72,7 @@ class IsolateDioHttpSource extends DioHttpSource {
   @override
   Dio newClient([Dio? client]) {
     final dio = client ?? Dio(options);
-    if (cookies case final session? when dio.httpClientAdapter is! SourceCookieAdapter) {
-      dio.httpClientAdapter = SourceCookieAdapter(dio.httpClientAdapter, session);
-    }
+    if (cookies case final session?) dio.interceptors.addOnce(SourceCookieInterceptor(session));
     dio.interceptors.addOnce(const SourceVerificationInterceptor());
     if (delegate.has('getReplaceHeaders')) dio.interceptors.addOnce(SourceRetryInterceptor(dio, getReplaceHeaders));
     return dio;

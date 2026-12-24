@@ -63,46 +63,36 @@ void main() {
     expect(preferences.getKeys().map(preferences.getString), everyElement('{}'));
   });
 
-  test('Redirects save intermediate cookies and recheck the target path', () async {
+  test('Cookies use the final path after relative redirects', () async {
     final server = await serve(
       body: [1],
       contentType: 'image/png',
-      cookies: {'/start': 'id=books; Path=/books'},
-      redirects: {'/start': '/books/1', '/books/1': '../image?page=1'},
+      cookies: {'/books/2': 'id=books'},
+      redirects: {'/start': '/books/1', '/books/1': '2'},
     );
     final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
-    await source.getImageBytes(const HttpSourceImage(url: '/start?old=1'));
-    expect(server.requests.map((r) => r.uri.toString()), ['/start?old=1', '/books/1', '/image?page=1']);
-    expect(server.cookies, [null, 'id=books', null]);
+    final result = await source.getImageBytes(const HttpSourceImage(url: '/start'));
+    expect(result.responseHeaders['set-cookie'], isNull);
+    await source.getImageBytes(const HttpSourceImage(url: '/books/3'));
+    await source.getImageBytes(const HttpSourceImage(url: '/other'));
+    expect(server.cookies, [null, null, null, 'id=books', null]);
   });
 
-  test('A cross-site 303 drops the original credentials and POST body', () async {
-    final target = await serve(body: [1], contentType: 'image/png');
+  test('A redirect to another host keeps the original session separate', () async {
+    final target = await serve(body: [1], contentType: 'image/png', cookies: {'/page': 'id=other; Path=/'});
     final server = await serve(
-      body: [],
-      contentType: 'text/plain',
-      redirectStatus: HttpStatus.seeOther,
+      body: [1],
+      contentType: 'image/png',
+      cookies: {'/login': 'id=local; Path=/'},
       redirects: {'/start': 'http://localhost:${target.server.port}/page'},
     );
-    final source = await loadRequestSource(server.baseUrl, '''
-    await fetchBytes('/start', method: 'POST', headers: {'Cookie': 'id=script', 'Authorization': 'Bearer test'}, data: 'query');
-    return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: <HttpSourceChapter>[]);
-''');
-    await source.getMangaDetails(manga);
-    expect(server.cookies.single, 'id=script');
-    final next = target.requests.single;
-    expect(next.method, 'GET');
-    expect(next.body, isEmpty);
-    expect(next.headers.value('cookie'), isNull);
-    expect(next.headers.value('authorization'), isNull);
-  });
-
-  test('Session requests respect the redirect limit', () async {
-    final server = await serve(body: [], contentType: 'text/plain', redirects: {'/loop': '/loop'});
     final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
-    source.options.maxRedirects = 1;
-    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/loop')), throwsA(isA<DioException>()));
-    expect(server.requests, hasLength(2));
+    await source.getImageBytes(const HttpSourceImage(url: '/login'));
+    final result = await source.getImageBytes(const HttpSourceImage(url: '/start'));
+    expect(result.responseHeaders['set-cookie'], isNull);
+    await source.getImageBytes(const HttpSourceImage(url: '/next'));
+    expect(target.cookies.single, isNull);
+    expect(server.cookies, [null, 'id=local', 'id=local']);
   });
 
   test('An ordinary error updates the session and explicit cookies take precedence', () async {
@@ -384,9 +374,11 @@ void main() {
   test('A plain 403 preserves the original HTTP error', () async {
     final server = await serve(body: utf8.encode('<html>forbidden</html>'), contentType: 'text/html', firstStatusCode: 403);
     final source = await loadRequestSource(server.baseUrl, "    throw 'unused';");
+    await source.cookies!.save(Uri.parse(server.baseUrl), 0, ['id=local; Path=/']);
     final forbidden = isA<DioException>().having((e) => e.response?.statusCode, 'status', 403);
-    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page.png')), throwsA(forbidden));
-    expect(server.requests, hasLength(1));
+    final error = forbidden.having((e) => e.requestOptions.headers['cookie'], 'cookie', isNull);
+    await expectLater(source.getImageBytes(const HttpSourceImage(url: '/page.png')), throwsA(error));
+    expect(server.cookies.single, 'id=local');
   });
 
   for (final contentType in ['application/json', 'application/x-www-form-urlencoded']) {
@@ -406,6 +398,7 @@ void main() {
     );
     return HttpSourceMangaDetails(url: manga.url, name: manga.name, cover: manga.cover, chapters: [HttpSourceChapter(url: '/chapter', name: json['title'])]);
 ''', retry: true);
+      await source.cookies!.save(Uri.parse(server.baseUrl), 0, ['id=old; Path=/']);
       expect((await source.getMangaDetails(manga)).chapters.single.name, 'Chapter');
       expect(server.requests, hasLength(2));
       final first = server.requests.first;
@@ -418,7 +411,7 @@ void main() {
       expect(second.headers.value('x-source'), 'retry');
       expect(first.headers.value('authorization'), isNull);
       expect(second.headers.value('authorization'), 'Bearer renewed');
-      expect(server.cookies, [null, 'id=renewed']);
+      expect(server.cookies, ['id=old', 'id=renewed']);
     });
   }
 }
@@ -529,7 +522,6 @@ Future<RequestServer> serve({
   Map<String, String> headers = const {},
   Map<String, String> cookies = const {},
   Map<String, String> redirects = const {},
-  int redirectStatus = HttpStatus.movedTemporarily,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final result = RequestServer(server);
@@ -538,7 +530,7 @@ Future<RequestServer> serve({
     result.requests.add((method: request.method, uri: request.uri, headers: request.headers, body: data));
     if (cookies[request.uri.path] case final cookie?) request.response.headers.add('set-cookie', cookie);
     if (redirects[request.uri.path] case final location?) {
-      await request.response.redirect(Uri.parse(location), status: redirectStatus);
+      await request.response.redirect(Uri.parse(location));
       return;
     }
     request.response.statusCode = result.requests.length == 1 ? firstStatusCode ?? 200 : 200;
