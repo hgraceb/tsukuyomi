@@ -59,6 +59,30 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     if (_status != null) setState(() {});
   }
 
+  /// 刷新图标的下拉进度
+  double _indicatorValue(double progress) {
+    if (_dragOffset == 0.0) return RefreshIndicatorState._threeQuarterTween.evaluate(_positionController);
+
+    // 将 Flutter 展开圆弧的进度区间 0.1～0.33 对应到下拉距离的 40%～100%
+    if (progress <= 0.4) return progress * 0.25;
+    if (progress >= 1.0) return 0.33 + (progress - 1.0) * 0.5;
+
+    // 补偿圆弧增长时的变速，让箭头尖端近似匀速转动
+    const curve = Cubic(0.13, 0.4, 0.74, 0.2);
+    return 0.1 + 0.23 * curve.transform((progress - 0.4) / 0.6);
+  }
+
+  @override
+  PatchedRefreshIndicator get widget {
+    return super.widget as PatchedRefreshIndicator;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _value = _positionFactor.drive(Animatable.fromCallback(_indicatorValue));
+  }
+
   @override
   void dispose() {
     _feedback.dispose();
@@ -137,11 +161,6 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     _feedback.animateTo(armed ? 1.0 : 0.0, duration: const Duration(milliseconds: 300), curve: const _RefreshCurve());
     widget.onStatusChange?.call(status);
     // endregion Tsukuyomi
-  }
-
-  @override
-  PatchedRefreshIndicator get widget {
-    return super.widget as PatchedRefreshIndicator;
   }
 }
 

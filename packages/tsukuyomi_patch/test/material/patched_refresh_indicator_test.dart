@@ -4,6 +4,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tsukuyomi_patch/material.dart';
 
 void main() {
+  testWidgets('The arrow expands between 40% and 100% of the pull and follows the drag back', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await _pumpIndicator(tester, controller: controller, onRefresh: () async {});
+
+    const start = Offset(200.0, 100.0);
+    final gesture = await tester.startGesture(start);
+    Future<double?> pullTo(double distance) async {
+      await gesture.moveTo(start + Offset(0.0, distance));
+      await tester.pump();
+      return tester.widget<RefreshProgressIndicator>(find.byType(RefreshProgressIndicator)).value;
+    }
+
+    expect(await pullTo(40.0), closeTo(0.1, 0.001));
+    expect(await pullTo(70.0), closeTo(0.186, 0.002));
+    expect(await pullTo(99.0), closeTo(0.319, 0.002));
+    expect(await pullTo(100.0), closeTo(0.33, 0.001));
+    expect(await pullTo(70.0), closeTo(0.186, 0.002));
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('The indicator fades both ways and vibrates each time the drag reaches the threshold', (tester) async {
     final controller = ScrollController();
     addTearDown(controller.dispose);
