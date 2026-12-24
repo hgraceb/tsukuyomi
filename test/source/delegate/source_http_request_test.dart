@@ -345,6 +345,7 @@ void main() {
         contentType: 'text/html',
         firstStatusCode: status,
         headers: {'cf-mitigated': 'challenge'},
+        cookies: {'/search': 'id=updated; Path=/'},
       );
       final source = await loadRequestSource(server.baseUrl, '''
     await fetchJson('/search?token=private');
@@ -352,6 +353,8 @@ void main() {
 ''', retry: true);
       final verification = isA<SourceVerificationRequired>().having((e) => e.requestOptions.path, 'site', server.baseUrl);
       await expectLater(source.getMangaDetails(manga), throwsA(verification.having((e) => e.response, 'response', isNull)));
+      final session = await source.cookies!.read(Uri.parse(server.baseUrl));
+      expect(session.header, 'id=updated');
       expect(server.requests, hasLength(1));
     });
   }
