@@ -8,7 +8,12 @@ import 'package:flutter/services.dart';
 
 part 'package:tsukuyomi_patch/src/flutter/material/refresh_indicator.dart';
 
-/// - 自定义 [scrollController] 以解决与可滚动组件一起使用时的视差问题
+/// - 同一次拖动中可反复拉出和收回指示器，指示器收回前列表保持不动
+/// - 以指示器刷新时的停留位置为阈值，松手前推回该位置上方可取消刷新
+/// - 下拉距离达到阈值的 40% 后逐渐展开圆弧，箭头随拖动近似匀速转动
+/// - 通过图标透明度渐变提示能否松手刷新，每次拉到阈值都触发振动
+/// - 根据松手时的下拉距离判断是否刷新，忽略后续惯性滚动
+/// - 主动刷新时直接显示图标原色，跳过透明度渐变和振动反馈
 class PatchedRefreshIndicator extends RefreshIndicator {
   const PatchedRefreshIndicator({
     super.key,
@@ -137,19 +142,6 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
   void _checkDragOffset(double containerExtent) {
     assert(_status == RefreshIndicatorStatus.drag || _status == RefreshIndicatorStatus.armed);
     double newValue = _dragOffset! / (containerExtent * _kDragContainerExtentPercentage);
-
-    // region Tsukuyomi: 解除复位限制并允许重复显示指示器
-    // ```
-    // if (_status == RefreshIndicatorStatus.armed) {
-    //   newValue = math.max(newValue, 1.0 / _kDragSizeFactorLimit);
-    // }
-    // _positionController.value = clampDouble(newValue, 0.0, 1.0); // This triggers various rebuilds.
-    // if (_status == RefreshIndicatorStatus.drag &&
-    //     _valueColor.value!.alpha == _effectiveValueColor.alpha) {
-    //   _status = RefreshIndicatorStatus.armed;
-    //   widget.onStatusChange?.call(_status);
-    // }
-    // ```
     _positionController.value = clampDouble(newValue, 0.0, 1.0);
 
     // 拉到指示器刷新时的停留位置即可刷新，推回该位置上方则取消
@@ -160,7 +152,6 @@ class PatchedRefreshIndicatorState extends RefreshIndicatorState {
     if (armed) unawaited(HapticFeedback.selectionClick());
     _opacityController.animateTo(armed ? 1.0 : 0.0, duration: const Duration(milliseconds: 300), curve: const _RefreshOpacityCurve());
     widget.onStatusChange?.call(status);
-    // endregion Tsukuyomi
   }
 }
 
