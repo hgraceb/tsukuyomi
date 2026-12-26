@@ -88,6 +88,7 @@ class DownloadPage extends ConsumerWidget {
   /// 批量重试按钮
   FloatingActionButton _buildRetryButton(TsukuyomiLocalizations l10n, DownloadController controller) {
     return FloatingActionButton(
+      heroTag: null,
       tooltip: l10n.retryAll,
       onPressed: controller.retryFailedDownloads,
       child: const Icon(Icons.sync_outlined),
