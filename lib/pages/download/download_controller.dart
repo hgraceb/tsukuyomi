@@ -23,9 +23,19 @@ class DownloadController extends _$DownloadController with AsyncNotifierMixin {
     return DownloadState(downloads: downloads);
   }
 
-  Future<void> resumeDownload(DatabaseDownload download) async {
+  /// 重试单个失败任务
+  Future<void> retryDownload(DatabaseDownload download) async {
     try {
-      await ref.read(downloadServiceProvider).resumeDownload(download);
+      await ref.read(downloadServiceProvider).retryDownload(download);
+    } catch (error, stackTrace) {
+      handlerError(error, stackTrace);
+    }
+  }
+
+  /// 重试全部失败任务
+  Future<void> retryFailedDownloads() async {
+    try {
+      await ref.read(downloadServiceProvider).retryFailedDownloads();
     } catch (error, stackTrace) {
       handlerError(error, stackTrace);
     }
@@ -38,6 +48,13 @@ class DownloadController extends _$DownloadController with AsyncNotifierMixin {
       handlerError(error, stackTrace);
     }
   }
+}
+
+/// 是否存在下载失败的任务
+@riverpod
+bool hasFailedDownloads(HasFailedDownloadsRef ref) {
+  final downloads = ref.watch(downloadControllerProvider.select((state) => state.valueOrNull?.downloads ?? const []));
+  return downloads.any((item) => item.download.error != null);
 }
 
 @freezed

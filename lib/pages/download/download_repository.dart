@@ -40,6 +40,13 @@ class DownloadRepository {
     return await query.write(const DownloadTableCompanion(error: Value(null))) > 0;
   }
 
+  /// 清除所有失败任务的错误信息
+  Future<int> clearDownloadErrors() {
+    final query = database.update(database.downloadTable);
+    query.where((row) => row.error.isNotNull());
+    return query.write(const DownloadTableCompanion(error: Value(null)));
+  }
+
   Future<bool> hasDownload(DatabaseDownload download) async {
     final query = database.select(database.downloadTable);
     query.whereSamePrimaryKey(download);

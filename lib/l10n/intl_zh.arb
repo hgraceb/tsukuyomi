@@ -21,6 +21,7 @@
   "updateOutcomeEnqueueFailed": "下载安排失败",
   "updateOutcomeProgressError": "进度读取失败",
   "downloadTitle": "下载",
+  "retryFailedDownloads": "重试全部失败任务",
   "settingsTitle": "设置",
   "appearanceTitle": "外观",
   "appearanceThemeTitle": "主题",

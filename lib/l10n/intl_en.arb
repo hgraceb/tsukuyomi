@@ -22,6 +22,7 @@
   "updateOutcomeEnqueueFailed": "Download scheduling failed",
   "updateOutcomeProgressError": "Progress unavailable",
   "downloadTitle": "Download",
+  "retryFailedDownloads": "Retry all failed downloads",
   "settingsTitle": "Settings",
   "appearanceTitle": "Appearance",
   "appearanceThemeTitle": "Theme",

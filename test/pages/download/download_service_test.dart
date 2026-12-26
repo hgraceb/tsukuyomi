@@ -472,8 +472,43 @@ void main() {
     });
   }, skip: !Platform.isWindows && !Platform.isLinux);
 
+  test('Retry all clears failures without resetting progress and wakes the queue once', () async {
+    if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
+    final database = _Database();
+    final manager = _Manager();
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        downloadManagerProvider.overrideWithValue(manager),
+      ],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await database.close();
+    });
+    final downloads = [
+      _download(1, error: 'failed'),
+      _download(2).copyWith(progress: 7),
+      _download(3, error: 'timeout').copyWith(progress: 9),
+    ];
+    await database.into(database.mangaTable).insert(_manga);
+    for (final download in downloads) {
+      await database.into(database.chapterTable).insert(_chapter(download.chapter));
+      await database.into(database.downloadTable).insert(download);
+    }
+
+    await container.read(downloadServiceProvider).retryFailedDownloads();
+
+    final rows = await database.select(database.downloadTable).get();
+    expect(rows, unorderedEquals(downloads.map((item) => item.copyWith(error: null))));
+    expect(manager.wakes, 1);
+
+    await container.read(downloadServiceProvider).retryFailedDownloads();
+    expect(manager.wakes, 1);
+  });
+
   for (final failed in [null, _download(1, error: 'failed')]) {
-    final action = failed == null ? 'queued' : 'resumed';
+    final action = failed == null ? 'queued' : 'retried';
     test('Auto enqueue skips a chapter $action manually during the scan and preserves its progress', () async {
       if (Platform.isWindows) open.overrideFor(OperatingSystem.windows, () => DynamicLibrary.open('winsqlite3.dll'));
       final database = _Database();
@@ -488,7 +523,7 @@ void main() {
           await service.updateDownload(queued);
         } else {
           await service.updateDownload(queued.copyWith(error: failed.error));
-          await service.resumeDownload(failed);
+          await service.retryDownload(failed);
         }
         afterManualAction = await database.select(database.downloadTable).getSingle();
         return false;
