@@ -352,6 +352,18 @@ final mangas = ref.watch(favoriteMangasStreamProvider).valueOrNull ?? const [];
 final mangas = ref.watch(favoriteMangasStreamProvider.select((value) => value.valueOrNull ?? const []));
 ```
 
+- 异步操作后只需读取一次时用 `ref.read`，需要用 `ref.watch` 持续订阅时，确保发起订阅的 provider 尚未释放，如：
+
+```dart
+// Bad
+final sourceId = await loadSourceId();
+return ref.watch(sourceServiceProvider).getSourceOrNull(sourceId);
+
+// Good
+final sourceId = await loadSourceId();
+return ref.read(sourceServiceProvider).getSourceOrNull(sourceId);
+```
+
 - Controller 按轮次分配从 1 开始的编号时，私有字段保存当前编号，优先递增再取本次的值，如：
 
 ```dart
