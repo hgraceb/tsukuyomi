@@ -41,9 +41,12 @@ void main() {
 
     Future<IsolateDioHttpSource> load(int id) async {
       final provider = sourceByIdProvider(id);
-      final subscription = container.listen(provider, (_, _) {});
-      addTearDown(subscription.close);
-      return await container.read(provider.future) as IsolateDioHttpSource;
+      final source = await container.read(provider.future) as IsolateDioHttpSource;
+      await container.pump();
+      expect(container.exists(provider), isFalse);
+      final session = sourceCookieSessionProvider(id, server.baseUrl);
+      expect(container.readProviderElement(session).hasListeners, isFalse);
+      return source;
     }
 
     final source = await load(1);
@@ -53,7 +56,6 @@ void main() {
     await source.getImageBytes(page);
     final other = await load(2);
     await other.getImageBytes(page);
-    container.invalidate(sourceByIdProvider(1));
     final reloaded = await load(1);
     expect(reloaded, isNot(same(source)));
     await reloaded.getImageBytes(page);

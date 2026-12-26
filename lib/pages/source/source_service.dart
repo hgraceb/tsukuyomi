@@ -60,6 +60,6 @@ Future<Source> sourceById(SourceByIdRef ref, int sourceId) async {
   const main = 'main() => TsukuyomiSource();';
   // TODO 漫画源解析错误处理、修改漫画源代码压缩和解压缩方式，如：使用 zip 或者 7z 压缩算法
   final delegate = await compute((_) => eval('${utf8.decode(base64.decode(code))}\n$main', libraries: evalLibraries), null) as ObjInstance;
-  final session = ref.watch(sourceCookieSessionProvider(sourceId, delegate.get('baseUrl')));
+  final session = ref.read(sourceCookieSessionProvider(sourceId, delegate.get('baseUrl')));
   return IsolateDioHttpSource(delegate: delegate, preferences: ref.read(sharedPreferencesProvider), cookies: session.client);
 }
