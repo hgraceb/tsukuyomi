@@ -31,8 +31,17 @@ void main() {
         final target = tester.getRect(button);
         await tester.tapAt(Offset(target.right - 1.0, target.center.dy));
         await tester.pump();
-        expect(controller.resumed, failed ? 1 : 0);
+        expect(controller.retried, failed ? 1 : 0);
         expect(controller.deleted, failed ? 0 : 1);
+        final retryAll = find.byType(FloatingActionButton);
+        expect(retryAll, failed ? findsOneWidget : findsNothing);
+        if (failed) {
+          await tester.pumpAndSettle();
+          await tester.tap(retryAll);
+          await tester.pumpAndSettle();
+          expect(retryAll, findsNothing);
+          expect(find.text('4 / 10'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpAndSettle();
@@ -68,7 +77,7 @@ void main() {
         await tester.tapAt(Offset(target.right - 1.0, target.center.dy));
         await tester.pump();
         expect(controller.inserted, state == _ChapterState.available ? 1 : 0);
-        expect(controller.resumed, state == _ChapterState.failed ? 1 : 0);
+        expect(controller.retried, state == _ChapterState.failed ? 1 : 0);
         expect(controller.deleted, state == _ChapterState.waiting || state == _ChapterState.downloading ? 1 : 0);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -122,7 +131,7 @@ class _Downloads extends DownloadController {
   _Downloads(this.download);
 
   final DatabaseDownload download;
-  int resumed = 0;
+  int retried = 0;
   int deleted = 0;
 
   @override
@@ -131,7 +140,13 @@ class _Downloads extends DownloadController {
   );
 
   @override
-  Future<void> resumeDownload(DatabaseDownload download) async => resumed++;
+  Future<void> retryDownload(DatabaseDownload download) async => retried++;
+
+  @override
+  Future<void> retryFailedDownloads() async {
+    final item = state.requireValue.downloads.single;
+    state = AsyncData(DownloadState(downloads: [item.copyWith(download: download.copyWith(error: null))]));
+  }
 
   @override
   Future<void> deleteDownload(DatabaseDownload download) async => deleted++;
@@ -143,7 +158,7 @@ class _Manga extends MangaController {
   _Manga(this.chapterState);
 
   final _ChapterState chapterState;
-  int resumed = 0;
+  int retried = 0;
   int inserted = 0;
   int deleted = 0;
 
@@ -175,7 +190,7 @@ class _Manga extends MangaController {
   }
 
   @override
-  Future<void> resumeDownload(DatabaseDownload download) async => resumed++;
+  Future<void> retryDownload(DatabaseDownload download) async => retried++;
 
   @override
   Future<void> insertDownload(DatabaseChapter chapter) async => inserted++;

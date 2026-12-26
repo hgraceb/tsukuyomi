@@ -39,10 +39,17 @@ class DownloadService {
     return ref.read(downloadRepositoryProvider).updateDownload(download);
   }
 
-  /// 继续下载章节数据
-  Future<void> resumeDownload(DatabaseDownload download) async {
+  /// 重试单个失败任务
+  Future<void> retryDownload(DatabaseDownload download) async {
     await ref.read(downloadRepositoryProvider).clearDownloadError(download);
     await ref.read(downloadManagerProvider).next();
+  }
+
+  /// 重试全部失败任务
+  Future<void> retryFailedDownloads() async {
+    final manager = ref.read(downloadManagerProvider);
+    final count = await ref.read(downloadRepositoryProvider).clearDownloadErrors();
+    if (count > 0) await manager.next();
   }
 
   /// 删除章节下载数据

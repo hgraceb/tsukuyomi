@@ -31,5 +31,6 @@
   "navigationNext": "下页",
   "imagesLoadError": "图片加载失败",
   "loadFailed": "加载失败",
-  "retry": "重试"
+  "retry": "重试",
+  "retryAll": "全部重试"
 }

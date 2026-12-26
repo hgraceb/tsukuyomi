@@ -94,6 +94,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage> with SingleTickerProvid
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: running ? scanner.stop : scanner.scan,
         child: Icon(running ? Icons.stop_outlined : Icons.sync_outlined),
       ),

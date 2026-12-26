@@ -253,7 +253,7 @@ class _MangaPageSliverBodyState extends State<_MangaPageSliverBody> with SingleT
         return IconButton(
           color: theme.colorScheme.error,
           icon: const Icon(Icons.refresh_outlined),
-          onPressed: () => widget.controller.resumeDownload(download),
+          onPressed: () => widget.controller.retryDownload(download),
         );
       }
       // 等待下载
