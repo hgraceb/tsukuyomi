@@ -85,16 +85,20 @@ class DownloadPage extends ConsumerWidget {
     );
   }
 
+  /// 批量重试按钮
+  FloatingActionButton _buildRetryButton(TsukuyomiLocalizations l10n, DownloadController controller) {
+    return FloatingActionButton(
+      tooltip: l10n.retryAll,
+      onPressed: controller.retryFailedDownloads,
+      child: const Icon(Icons.sync_outlined),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final controller = ref.read(downloadControllerProvider.notifier);
     final hasFailures = ref.watch(hasFailedDownloadsProvider);
-    final retryButton = FloatingActionButton(
-      tooltip: l10n.retryFailedDownloads,
-      onPressed: controller.retryFailedDownloads,
-      child: const Icon(Icons.sync_outlined),
-    );
 
     return TsukuyomiAsyncScaffold(
       provider: downloadControllerProvider,
@@ -125,7 +129,7 @@ class DownloadPage extends ConsumerWidget {
           const SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox(height: 96.0))),
         ],
       ],
-      floatingActionButton: hasFailures ? retryButton : null,
+      floatingActionButton: hasFailures ? _buildRetryButton(l10n, controller) : null,
     );
   }
 }

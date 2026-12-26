@@ -22,7 +22,6 @@
   "updateOutcomeEnqueueFailed": "Download scheduling failed",
   "updateOutcomeProgressError": "Progress unavailable",
   "downloadTitle": "Download",
-  "retryFailedDownloads": "Retry all failed downloads",
   "settingsTitle": "Settings",
   "appearanceTitle": "Appearance",
   "appearanceThemeTitle": "Theme",
@@ -33,5 +32,6 @@
   "navigationNext": "Next",
   "imagesLoadError": "Images load error",
   "loadFailed": "Load failed",
-  "retry": "Retry"
+  "retry": "Retry",
+  "retryAll": "Retry all"
 }
