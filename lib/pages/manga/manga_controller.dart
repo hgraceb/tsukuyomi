@@ -122,9 +122,10 @@ class MangaController extends _$MangaController with AsyncNotifierMixin {
     }
   }
 
-  Future<void> resumeDownload(DatabaseDownload download) async {
+  /// 重试单个失败任务
+  Future<void> retryDownload(DatabaseDownload download) async {
     try {
-      await ref.read(downloadServiceProvider).resumeDownload(download);
+      await ref.read(downloadServiceProvider).retryDownload(download);
     } catch (error, stackTrace) {
       handlerError(error, stackTrace);
     }

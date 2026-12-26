@@ -72,11 +72,11 @@ class DownloadPage extends ConsumerWidget {
 
   /// 下载列表项的末尾组件 TODO 使用设置图标和弹窗替换只能进行单个操作的图标
   IconButton _buildTrailing(ThemeData theme, DownloadController controller, DatabaseDownload download) {
-    if (download.error?.isNotEmpty == true) {
+    if (download.error != null) {
       return IconButton(
         color: theme.colorScheme.error,
         icon: const Icon(Icons.refresh_outlined),
-        onPressed: () => controller.resumeDownload(download),
+        onPressed: () => controller.retryDownload(download),
       );
     }
     return IconButton(
@@ -85,10 +85,20 @@ class DownloadPage extends ConsumerWidget {
     );
   }
 
+  /// 批量重试按钮
+  FloatingActionButton _buildRetryButton(TsukuyomiLocalizations l10n, DownloadController controller) {
+    return FloatingActionButton(
+      tooltip: l10n.retryAll,
+      onPressed: controller.retryFailedDownloads,
+      child: const Icon(Icons.sync_outlined),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final controller = ref.read(downloadControllerProvider.notifier);
+    final hasFailures = ref.watch(hasFailedDownloadsProvider);
 
     return TsukuyomiAsyncScaffold(
       provider: downloadControllerProvider,
@@ -115,7 +125,11 @@ class DownloadPage extends ConsumerWidget {
             },
           ),
         ),
+        if (hasFailures) ...[
+          const SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox(height: 96.0))),
+        ],
       ],
+      floatingActionButton: hasFailures ? _buildRetryButton(l10n, controller) : null,
     );
   }
 }

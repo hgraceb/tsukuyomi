@@ -32,5 +32,6 @@
   "navigationNext": "Next",
   "imagesLoadError": "Images load error",
   "loadFailed": "Load failed",
-  "retry": "Retry"
+  "retry": "Retry",
+  "retryAll": "Retry all"
 }
