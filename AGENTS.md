@@ -569,7 +569,7 @@ const EdgeInsets.all(20.0);
 
 ### 代码换行
 
-- 单个表达式的方法和回调优先用 `=>`，注意返回值的影响，例如在 `setState` 中赋值时不能返回 `Future`：
+- 方法和回调能写成单行表达式时优先用 `=>`，回调需要多行块体时，外层方法也用块体，如：
 
 ```dart
 // Bad
@@ -577,14 +577,17 @@ void _hide() {
   setState(() => _visible = false);
 }
 
+// 赋值表达式会让 setState 的回调返回 Future
 void _retry() => setState(() => _future = load());
 
 // Good
 void _hide() => setState(() => _visible = false);
 
-void _retry() => setState(() {
-  _future = load();
-});
+void _retry() {
+  setState(() {
+    _future = load();
+  });
+}
 ```
 
 - 单行代码的 `// ignore:` 注释统一放在对应代码行末尾，不单独换行，避免打断连续的 `import` 等语句，如：

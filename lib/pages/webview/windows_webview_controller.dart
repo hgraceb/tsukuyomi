@@ -18,7 +18,6 @@ class WindowsWebViewController with WindowListener {
   Brightness? _brightness;
   bool _disposed = false;
   bool _leaving = false;
-
   bool get isCreating => !_created.isCompleted;
 
   /// 网页数据保存在应用目录，避免写入安装目录
