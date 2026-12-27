@@ -112,18 +112,12 @@ class _WebViewPageState extends State<WebViewPage> {
   Widget _buildPage(BuildContext context, AsyncSnapshot<InAppWebView> snapshot) {
     final l10n = TsukuyomiLocalizations.of(context)!;
     final failed = snapshot.connectionState == ConnectionState.done && snapshot.hasError;
+    final onBack = _canGoBack ? _controller?.goBack : _leave;
     final url = _url.toString();
     final isUrl = _title == url || '${_url.scheme}://$_title' == url;
     return PopScope(
       canPop: !_canGoBack && _windows?.isCreating != true,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        if (_canGoBack) {
-          unawaited(_controller?.goBack());
-        } else {
-          unawaited(_leave());
-        }
-      },
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : onBack?.call(),
       child: TsukuyomiScaffold(
         appBar: TsukuyomiAppBar(
           leading: BackButton(onPressed: _leave),
