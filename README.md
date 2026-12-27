@@ -35,7 +35,7 @@
 ### Windows 环境配置
 
 - 构建前将 [NuGet CLI](https://learn.microsoft.com/nuget/install-nuget-client-tools) 所在目录加入 `PATH`
-- 使用内置网页需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，系统已安装时可跳过
+- 使用内置网页需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2)，系统已安装时可跳过
 
 ### 生成代码
 

@@ -1,16 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:tsukuyomi/constants/constants.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:window_manager/window_manager.dart';
-
-bool get _isWindows => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
 /// 内置网页
 class WebViewPage extends StatefulWidget {
@@ -19,8 +17,8 @@ class WebViewPage extends StatefulWidget {
   final Uri url;
 
   static Future<void> open(BuildContext context, Uri url) async {
-    if (_isWindows && await WebViewEnvironment.getAvailableVersion() == null) {
-      final website = WebUri('https://developer.microsoft.com/microsoft-edge/webview2/');
+    if (kIsWindows && await WebViewEnvironment.getAvailableVersion() == null) {
+      final website = WebUri('https://developer.microsoft.com/microsoft-edge/webview2');
       unawaited(InAppBrowser.openWithSystemBrowser(url: website));
       return;
     }
@@ -51,7 +49,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
   int _progress = 0;
 
   Future<WebViewEnvironment?> _prepareWebView() async {
-    if (!_isWindows) return null;
+    if (!kIsWindows) return null;
     final environment = await _environment;
     await windowManager.ensureInitialized();
     if (!mounted) return null;
@@ -62,7 +60,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
 
   @override
   void dispose() {
-    if (_isWindows) {
+    if (kIsWindows) {
       windowManager.removeListener(this);
       unawaited(windowManager.setPreventClose(false));
     }

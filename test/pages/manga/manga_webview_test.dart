@@ -12,7 +12,7 @@ void main() {
   testWidgets('A manga without a web URL has no website action', (tester) async {
     await _pumpManga(tester, '123,456');
     expect(find.text('manga-title-1'), findsOneWidget);
-    expect(find.byIcon(Icons.public), findsNothing);
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
   });
 
   testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
@@ -22,7 +22,7 @@ void main() {
     await tester.tap(find.byTooltip('WebView'));
     await _pumpTransition(tester);
 
-    expect(platform.browser.url, 'https://developer.microsoft.com/microsoft-edge/webview2/');
+    expect(platform.browser.url, 'https://developer.microsoft.com/microsoft-edge/webview2');
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(find.byType(InAppWebView), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -32,7 +32,7 @@ void main() {
     final platform = _WebPlatform();
     InAppWebViewPlatform.instance = platform;
     await _pumpManga(tester, url);
-    await tester.tap(find.byIcon(Icons.public));
+    await tester.tap(find.byIcon(Icons.open_in_new));
     await _pumpTransition(tester);
 
     final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
