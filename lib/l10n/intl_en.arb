@@ -33,6 +33,7 @@
   "navigationNext": "Next",
   "imagesLoadError": "Images load error",
   "loadFailed": "Load failed",
+  "goBack": "Go back",
   "refresh": "Refresh",
   "retry": "Retry",
   "retryAll": "Retry all"

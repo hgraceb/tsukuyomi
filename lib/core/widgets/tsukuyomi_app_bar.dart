@@ -66,8 +66,8 @@ class TsukuyomiAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
     this.title,
     this.actions,
-    this.elevation,
-    this.backgroundColor,
+    this.elevation = 0.0,
+    this.backgroundColor = Colors.transparent,
   });
 
   final Widget? leading;
@@ -76,9 +76,9 @@ class TsukuyomiAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   final List<Widget>? actions;
 
-  final double? elevation;
+  final double elevation;
 
-  final Color? backgroundColor;
+  final Color backgroundColor;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);

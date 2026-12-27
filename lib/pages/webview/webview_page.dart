@@ -45,8 +45,8 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
   final _created = Completer<void>();
   InAppWebViewController? _controller;
   Brightness? _brightness;
-  late String _host = widget.url.host;
-  String? _title;
+  late Uri _url = widget.url;
+  String _title = '';
   bool _canGoBack = false;
   bool _closing = false;
   int _progress = 0;
@@ -124,7 +124,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     final canGoBack = await controller.canGoBack();
     if (!mounted) return;
     setState(() {
-      _host = url?.host ?? widget.url.host;
+      _url = url ?? widget.url;
       _canGoBack = canGoBack;
     });
   }
@@ -137,7 +137,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
       webViewEnvironment: snapshot.data,
       initialUrlRequest: kIsWindows ? null : request, // Windows 在首次加载网页前设置配色偏好
       onUpdateVisitedHistory: _updateHistory,
-      onTitleChanged: (_, title) => setState(() => _title = title),
+      onTitleChanged: (_, title) => setState(() => _title = title?.trim() ?? ''),
       onProgressChanged: (_, progress) => setState(() => _progress = progress),
       onWebViewCreated: (controller) async {
         _created.complete();
@@ -154,26 +154,31 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
   @override
   Widget build(BuildContext context) {
     if (_closing) return const SizedBox.shrink();
-    final title = _title;
-    final hasTitle = title != null && title.isNotEmpty;
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    final url = _url.toString();
+    final isUrl = _title == url || '${_url.scheme}://$_title' == url;
     return PopScope(
       canPop: !_canGoBack,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _controller?.goBack(),
       child: TsukuyomiScaffold(
         appBar: TsukuyomiAppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0.0,
-          leading: CloseButton(onPressed: () => context.pop()),
+          leading: BackButton(onPressed: () => context.pop()),
           title: ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(hasTitle ? title : _host, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: hasTitle ? Text(_host, maxLines: 1, overflow: TextOverflow.ellipsis) : null,
+            title: Text(_title.isEmpty || isUrl ? l10n.webView : _title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(_url.host, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           actions: [
-            if (_canGoBack) BackButton(onPressed: _controller?.goBack),
+            if (_canGoBack) ...[
+              IconButton(
+                onPressed: _controller?.goBack,
+                tooltip: l10n.goBack,
+                icon: const Icon(Icons.chevron_left),
+              ),
+            ],
             IconButton(
               onPressed: _controller?.reload,
-              tooltip: TsukuyomiLocalizations.of(context)!.refresh,
+              tooltip: l10n.refresh,
               icon: const Icon(Icons.refresh),
             ),
           ],

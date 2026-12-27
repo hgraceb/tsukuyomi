@@ -74,7 +74,7 @@ void main() {
     expect(controller.events, ['dark', url, 'light']);
 
     // 关闭网页后可以再次打开
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byType(BackButton));
     await _pumpTransition(tester);
     expect(webView, findsNothing);
     expect(find.text('manga-title-1'), findsOneWidget);
@@ -119,23 +119,40 @@ void main() {
     expect(route.fullscreenDialog, isFalse);
     final params = tester.widget<InAppWebView>(webView).platform.params;
     expect(params.initialUrlRequest?.url.toString(), url);
+    final titlePosition = tester.getTopLeft(find.text('WebView'));
+    final hostPosition = tester.getTopLeft(find.text('books.example'));
+    expect(hostPosition.dy, greaterThan(titlePosition.dy));
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
+
     final controller = _Controller();
     params.onWebViewCreated!(controller);
     params.onTitleChanged!(controller, 'Book');
     params.onUpdateVisitedHistory!(controller, WebUri('https://reader.example/1'), false);
     await tester.pump();
     await tester.pump();
-    expect(find.text('Book'), findsOneWidget);
-    expect(find.text('reader.example'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Book')), titlePosition);
+    expect(tester.getTopLeft(find.text('reader.example')), hostPosition);
+    for (final title in ['  ', 'reader.example/1', 'https://reader.example/1']) {
+      params.onTitleChanged!(controller, title);
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('WebView')), titlePosition);
+      expect(tester.getTopLeft(find.text('reader.example')), hostPosition);
+    }
+
+    expect(find.byTooltip('Go back'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    expect(controller.backs, 1);
+    expect(webView, findsOneWidget);
     await tester.tap(find.byTooltip('Refresh'));
     expect(controller.reloads, 1);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(controller.backs, 1);
+    expect(controller.backs, 2);
     expect(webView, findsOneWidget);
 
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(find.byType(BackButton));
     await _pumpTransition(tester);
+    expect(controller.backs, 2);
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(webView, findsNothing);
   });
