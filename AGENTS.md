@@ -307,6 +307,36 @@ tooltip: l10n.refreshWebPage, // 刷新网页
 tooltip: l10n.refresh, // 刷新
 ```
 
+### 方法顺序
+
+- 同一类的 `@override` 方法集中放在自定义实例方法之前，`State` 的生命周期方法排在 `build` 前，如：
+
+```dart
+// Bad
+@override
+void dispose() {
+  _controller.dispose();
+  super.dispose();
+}
+
+void _search(String text) => widget.onSearch(text.trim());
+
+@override
+Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
+
+// Good
+@override
+void dispose() {
+  _controller.dispose();
+  super.dispose();
+}
+
+@override
+Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
+
+void _search(String text) => widget.onSearch(text.trim());
+```
+
 ### 组件目录
 
 - 与应用强关联的公共组件和配套文件放在 `lib/core/widgets/`，通用组件按功能放在 `lib/widgets/` 的对应子目录，如：

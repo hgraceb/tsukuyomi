@@ -29,6 +29,21 @@ class WindowsWebViewController with WindowListener {
     return false;
   }
 
+  @override
+  Future<void> onWindowClose() async {
+    windowManager.removeListener(this);
+    // WebView2 异步创建和释放，先移除网页，收到浏览器退出通知后再关主窗口
+    final environment = _environment!;
+    final exited = Completer<void>();
+    environment.onBrowserProcessExited = (_) => exited.complete();
+    await prepareToLeave();
+    if (!_disposed) onClose();
+    await exited.future.timeout(_timeout, onTimeout: () {});
+    environment.onBrowserProcessExited = null;
+    await windowManager.setPreventClose(false);
+    await windowManager.close();
+  }
+
   Future<WebViewEnvironment> initialize() async {
     _created = Completer<void>();
     try {
@@ -73,21 +88,6 @@ class WindowsWebViewController with WindowListener {
   Future<void> prepareToLeave() {
     _leaving = true;
     return _created.future.timeout(_timeout, onTimeout: () {});
-  }
-
-  @override
-  Future<void> onWindowClose() async {
-    windowManager.removeListener(this);
-    // WebView2 异步创建和释放，先移除网页，收到浏览器退出通知后再关主窗口
-    final environment = _environment!;
-    final exited = Completer<void>();
-    environment.onBrowserProcessExited = (_) => exited.complete();
-    await prepareToLeave();
-    if (!_disposed) onClose();
-    await exited.future.timeout(_timeout, onTimeout: () {});
-    environment.onBrowserProcessExited = null;
-    await windowManager.setPreventClose(false);
-    await windowManager.close();
   }
 
   void dispose() {

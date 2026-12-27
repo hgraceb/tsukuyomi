@@ -54,6 +54,12 @@ class _WebViewPageState extends State<WebViewPage> {
     super.dispose();
   }
 
+  @override
+  Widget build(BuildContext context) {
+    if (_closed) return const SizedBox.shrink();
+    return FutureBuilder(future: _webView, builder: _buildPage);
+  }
+
   Future<InAppWebView> _createWebView() async {
     final environment = await _windows?.initialize();
     final request = URLRequest(url: WebUri.uri(widget.url));
@@ -101,12 +107,6 @@ class _WebViewPageState extends State<WebViewPage> {
       _url = url ?? widget.url;
       _canGoBack = canGoBack;
     });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_closed) return const SizedBox.shrink();
-    return FutureBuilder(future: _webView, builder: _buildPage);
   }
 
   Widget _buildPage(BuildContext context, AsyncSnapshot<InAppWebView> snapshot) {
