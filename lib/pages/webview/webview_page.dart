@@ -151,9 +151,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     final hasTitle = title != null && title.isNotEmpty;
     return PopScope(
       canPop: !_canGoBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _controller?.goBack();
-      },
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _controller?.goBack(),
       child: TsukuyomiScaffold(
         appBar: TsukuyomiAppBar(
           backgroundColor: Colors.transparent,
