@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -36,6 +37,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
 
   final _created = Completer<void>();
   InAppWebViewController? _controller;
+  Brightness? _brightness;
   late String _host = widget.url.host;
   String? _title;
   bool _canGoBack = false;
@@ -50,6 +52,13 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
     return environment;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = _controller;
+    if (kIsWindows && controller != null) unawaited(_updateColorScheme(controller));
   }
 
   @override
@@ -86,6 +95,24 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     );
   }
 
+  Future<void> _updateColorScheme(InAppWebViewController controller) async {
+    final brightness = Theme.brightnessOf(context);
+    if (_brightness == brightness) return;
+    _brightness = brightness;
+    try {
+      await controller.callDevToolsProtocolMethod(
+        methodName: 'Emulation.setEmulatedMedia',
+        parameters: {
+          'features': [
+            {'name': 'prefers-color-scheme', 'value': brightness.name},
+          ],
+        },
+      );
+    } on PlatformException {
+      // WebView2 不支持时沿用系统配色
+    }
+  }
+
   Future<void> _updateHistory(InAppWebViewController controller, WebUri? url, bool? isReload) async {
     final canGoBack = await controller.canGoBack();
     if (!mounted) return;
@@ -100,12 +127,19 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     if (snapshot.hasError) {
       return Center(child: Text(TsukuyomiLocalizations.of(context)!.loadFailed));
     }
+    final request = URLRequest(url: WebUri.uri(widget.url));
     return InAppWebView(
       webViewEnvironment: snapshot.data,
-      initialUrlRequest: URLRequest(url: WebUri.uri(widget.url)),
-      onWebViewCreated: (controller) {
+      // Windows 在首次加载网页前设置配色偏好
+      initialUrlRequest: kIsWindows ? null : request,
+      onWebViewCreated: (controller) async {
         _created.complete();
-        if (mounted) setState(() => _controller = controller);
+        if (!mounted || _closing) return;
+        setState(() => _controller = controller);
+        if (kIsWindows) {
+          await _updateColorScheme(controller);
+          if (mounted && !_closing) await controller.loadUrl(urlRequest: request);
+        }
       },
       onUpdateVisitedHistory: _updateHistory,
       onTitleChanged: (_, title) => setState(() => _title = title),

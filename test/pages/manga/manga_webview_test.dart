@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_controller.dart';
+import 'package:tsukuyomi/pages/webview/webview_page.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
@@ -26,6 +28,38 @@ void main() {
     expect(platform.browser.url, 'https://developer.microsoft.com/microsoft-edge/webview2');
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(find.byType(InAppWebView), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows follows the app theme without reloading', (tester) async {
+    const url = 'https://books.example/series/1';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => 'support');
+    messenger.setMockMethodCallHandler(const MethodChannel('window_manager'), (_) async => null);
+    InAppWebViewPlatform.instance = _WebPlatform();
+    final page = WebViewPage(url: Uri.parse(url));
+
+    Future<void> pumpTheme(ThemeData theme) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
+          supportedLocales: TsukuyomiLocalizations.supportedLocales,
+          home: page,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpTheme(ThemeData.dark());
+    final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
+    expect(params.initialUrlRequest, isNull);
+    final controller = _Controller();
+    params.onWebViewCreated!(controller);
+    await tester.pump();
+    expect(controller.events, ['dark', url]);
+
+    await pumpTheme(ThemeData.light());
+    expect(controller.events, ['dark', url, 'light']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
@@ -125,6 +159,9 @@ class _Environment extends PlatformWebViewEnvironment {
   _Environment() : super.implementation(const PlatformWebViewEnvironmentCreationParams());
 
   @override
+  Future<PlatformWebViewEnvironment> create({WebViewEnvironmentSettings? settings}) async => this;
+
+  @override
   Future<String?> getAvailableVersion({String? browserExecutableFolder}) async => null;
 }
 
@@ -151,8 +188,22 @@ class _WebView extends PlatformInAppWebViewWidget {
 }
 
 class _Controller extends Fake implements InAppWebViewController {
+  final events = <String>[];
   int reloads = 0;
   int backs = 0;
+
+  @override
+  Future<void> callDevToolsProtocolMethod({required String methodName, Map<String, dynamic>? parameters}) async {
+    expect(methodName, 'Emulation.setEmulatedMedia');
+    final feature = parameters!['features'].single;
+    expect(feature['name'], 'prefers-color-scheme');
+    events.add(feature['value']);
+  }
+
+  @override
+  Future<void> loadUrl({required URLRequest urlRequest, Uri? iosAllowingReadAccessTo, WebUri? allowingReadAccessTo}) async {
+    events.add(urlRequest.url.toString());
+  }
 
   @override
   Future<bool> canGoBack() async => true;
