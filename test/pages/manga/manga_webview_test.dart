@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -7,9 +9,10 @@ import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_controller.dart';
-import 'package:tsukuyomi/pages/webview/webview_page.dart';
 
 import '../../fixtures/update_fixtures.dart';
+
+const _windowChannel = MethodChannel('window_manager');
 
 void main() {
   testWidgets('A manga without a web URL has no website action', (tester) async {
@@ -20,6 +23,7 @@ void main() {
 
   testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
     final platform = _WebPlatform();
+    platform.environment.version.complete(null);
     InAppWebViewPlatform.instance = platform;
     await _pumpManga(tester, 'https://books.example/series/1');
     await tester.tap(find.byTooltip('WebView'));
@@ -30,36 +34,75 @@ void main() {
     expect(find.byType(InAppWebView), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('Windows follows the app theme without reloading', (tester) async {
+  testWidgets('Windows WebView opens once, follows the theme and exits first', (tester) async {
     const url = 'https://books.example/series/1';
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => 'support');
-    messenger.setMockMethodCallHandler(const MethodChannel('window_manager'), (_) async => null);
-    InAppWebViewPlatform.instance = _WebPlatform();
-    final page = WebViewPage(url: Uri.parse(url));
+    final events = _mockWindow(tester);
+    final platform = _WebPlatform();
+    InAppWebViewPlatform.instance = platform;
+    final theme = ValueNotifier(ThemeData.dark());
+    addTearDown(theme.dispose);
+    await _pumpManga(
+      tester,
+      url,
+      builder: (context, child) => ValueListenableBuilder(
+        valueListenable: theme,
+        builder: (_, data, child) => Theme(data: data, child: child!),
+        child: child,
+      ),
+    );
 
-    Future<void> pumpTheme(ThemeData theme) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: theme,
-          localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
-          supportedLocales: TsukuyomiLocalizations.supportedLocales,
-          home: page,
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
+    // 检查 WebView2 期间连续点击，只打开一个网页
+    final button = find.byTooltip('WebView');
+    await tester.tap(button);
+    await tester.tap(button);
+    platform.environment.version.complete('1.0');
+    await _pumpTransition(tester);
 
-    await pumpTheme(ThemeData.dark());
-    final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
+    final webView = find.byType(InAppWebView, skipOffstage: false);
+    expect(webView, findsOneWidget);
+    expect(events, ['preventClose=true']);
+    final params = tester.widget<InAppWebView>(webView).platform.params;
     expect(params.initialUrlRequest, isNull);
     final controller = _Controller();
     params.onWebViewCreated!(controller);
     await tester.pump();
     expect(controller.events, ['dark', url]);
 
-    await pumpTheme(ThemeData.light());
+    // 切换主题只更新网页配色
+    theme.value = ThemeData.light();
+    await tester.pump();
     expect(controller.events, ['dark', url, 'light']);
+
+    // 关闭网页后可以再次打开
+    await tester.tap(find.byType(CloseButton));
+    await _pumpTransition(tester);
+    expect(webView, findsNothing);
+    expect(find.text('manga-title-1'), findsOneWidget);
+    expect(events, ['preventClose=true', 'preventClose=false']);
+    events.clear();
+
+    await tester.tap(button);
+    await _pumpTransition(tester);
+    final reopened = tester.widget<InAppWebView>(webView).platform.params;
+    expect(events, ['preventClose=true']);
+
+    // 创建网页时关闭主窗口，等创建完成才能移除网页
+    final close = _windowChannel.codec.encodeMethodCall(const MethodCall('onEvent', {'eventName': 'close'}));
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(_windowChannel.name, close, (_) {});
+    await tester.pump();
+    expect(webView, findsOneWidget);
+    reopened.onWebViewCreated!(_Controller());
+    await tester.pump();
+    await tester.pump();
+    expect(webView, findsNothing);
+    expect(events, ['preventClose=true']);
+
+    // 浏览器退出后才解除保护并关闭主窗口
+    reopened.webViewEnvironment!.onBrowserProcessExited!(BrowserProcessExitedDetail(kind: BrowserProcessExitKind.NORMAL));
+    await tester.pump();
+    expect(events, ['preventClose=true', 'preventClose=false', 'close']);
+    await tester.binding.handlePopRoute();
+    await _pumpTransition(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
@@ -98,7 +141,19 @@ void main() {
   });
 }
 
-Future<void> _pumpManga(WidgetTester tester, String url) async {
+List<String> _mockWindow(WidgetTester tester) {
+  final events = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => 'support');
+  messenger.setMockMethodCallHandler(_windowChannel, (call) async {
+    if (call.method == 'setPreventClose') events.add('preventClose=${call.arguments['isPreventClose']}');
+    if (call.method == 'close') events.add('close');
+    return null;
+  });
+  return events;
+}
+
+Future<void> _pumpManga(WidgetTester tester, String url, {TransitionBuilder? builder}) async {
   final router = TsukuyomiRouterConfig(initialLocation: '/manga/1');
   addTearDown(router.dispose);
   await tester.pumpWidget(
@@ -109,6 +164,7 @@ Future<void> _pumpManga(WidgetTester tester, String url) async {
       ],
       child: MaterialApp.router(
         routerConfig: router,
+        builder: builder,
         localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
         supportedLocales: TsukuyomiLocalizations.supportedLocales,
       ),
@@ -144,9 +200,10 @@ class _Manga extends MangaController {
 
 class _WebPlatform extends InAppWebViewPlatform {
   final browser = _Browser();
+  final environment = _Environment();
 
   @override
-  PlatformWebViewEnvironment createPlatformWebViewEnvironmentStatic() => _Environment();
+  PlatformWebViewEnvironment createPlatformWebViewEnvironmentStatic() => environment;
 
   @override
   PlatformInAppBrowser createPlatformInAppBrowserStatic() => browser;
@@ -158,11 +215,13 @@ class _WebPlatform extends InAppWebViewPlatform {
 class _Environment extends PlatformWebViewEnvironment {
   _Environment() : super.implementation(const PlatformWebViewEnvironmentCreationParams());
 
+  final version = Completer<String?>();
+
   @override
   Future<PlatformWebViewEnvironment> create({WebViewEnvironmentSettings? settings}) async => this;
 
   @override
-  Future<String?> getAvailableVersion({String? browserExecutableFolder}) async => null;
+  Future<String?> getAvailableVersion({String? browserExecutableFolder}) => version.future;
 }
 
 class _Browser extends PlatformInAppBrowser {

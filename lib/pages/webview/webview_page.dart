@@ -16,14 +16,21 @@ class WebViewPage extends StatefulWidget {
 
   final Uri url;
 
+  static bool _opening = false;
+
   static Future<void> open(BuildContext context, Uri url) async {
-    if (kIsWindows && await WebViewEnvironment.getAvailableVersion() == null) {
-      final website = WebUri('https://developer.microsoft.com/microsoft-edge/webview2');
-      unawaited(InAppBrowser.openWithSystemBrowser(url: website));
-      return;
+    if (_opening) return;
+    _opening = true;
+    try {
+      if (kIsWindows && await WebViewEnvironment.getAvailableVersion() == null) {
+        final website = WebUri('https://developer.microsoft.com/microsoft-edge/webview2');
+        unawaited(InAppBrowser.openWithSystemBrowser(url: website));
+        return;
+      }
+      if (context.mounted) await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
+    } finally {
+      _opening = false;
     }
-    if (!context.mounted) return;
-    await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
   }
 
   @override
@@ -129,6 +136,9 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
     return InAppWebView(
       webViewEnvironment: snapshot.data,
       initialUrlRequest: kIsWindows ? null : request, // Windows 在首次加载网页前设置配色偏好
+      onUpdateVisitedHistory: _updateHistory,
+      onTitleChanged: (_, title) => setState(() => _title = title),
+      onProgressChanged: (_, progress) => setState(() => _progress = progress),
       onWebViewCreated: (controller) async {
         _created.complete();
         if (!mounted || _closing) return;
@@ -138,9 +148,6 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
           if (mounted && !_closing) await controller.loadUrl(urlRequest: request);
         }
       },
-      onUpdateVisitedHistory: _updateHistory,
-      onTitleChanged: (_, title) => setState(() => _title = title),
-      onProgressChanged: (_, progress) => setState(() => _progress = progress),
     );
   }
 
