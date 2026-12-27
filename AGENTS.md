@@ -316,10 +316,7 @@ tooltip: l10n.refresh, // 刷新
 void clear() => _controller.clear();
 
 @override
-void dispose() {
-  _controller.dispose();
-  super.dispose();
-}
+void dispose() => super.dispose();
 
 void _search(String text) => widget.onSearch(text.trim());
 
@@ -332,10 +329,7 @@ void _search(String text) => widget.onSearch(text.trim());
 void clear() => _controller.clear();
 
 @override
-void dispose() {
-  _controller.dispose();
-  super.dispose();
-}
+void dispose() => super.dispose();
 
 @override
 Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
@@ -574,6 +568,24 @@ const EdgeInsets.all(20.0);
 ```
 
 ### 代码换行
+
+- 单个表达式的方法和回调优先用 `=>`，注意返回值的影响，例如在 `setState` 中赋值时不能返回 `Future`：
+
+```dart
+// Bad
+void _hide() {
+  setState(() => _visible = false);
+}
+
+void _retry() => setState(() => _future = load());
+
+// Good
+void _hide() => setState(() => _visible = false);
+
+void _retry() => setState(() {
+  _future = load();
+});
+```
 
 - 单行代码的 `// ignore:` 注释统一放在对应代码行末尾，不单独换行，避免打断连续的 `import` 等语句，如：
 

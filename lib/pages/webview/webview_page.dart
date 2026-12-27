@@ -43,7 +43,11 @@ class _WebViewPageState extends State<WebViewPage> {
 
   void _removeWebView() => setState(() => _closed = true);
 
-  void _retry() => setState(() => _webView = _createWebView());
+  void _retry() {
+    setState(() {
+      _webView = _createWebView();
+    });
+  }
 
   void _onRenderProcessGone() {
     if (!mounted || _closed || ModalRoute.isCurrentOf(context) != true) return;
@@ -86,60 +90,6 @@ class _WebViewPageState extends State<WebViewPage> {
     });
   }
 
-  Widget _buildPage(BuildContext context, AsyncSnapshot<InAppWebView> snapshot) {
-    final l10n = TsukuyomiLocalizations.of(context)!;
-    final failed = snapshot.connectionState == ConnectionState.done && snapshot.hasError;
-    final onBack = _canGoBack ? _controller?.goBack : _leave;
-    final url = _url.toString();
-    final isUrl = _title == url || '${_url.scheme}://$_title' == url;
-    return PopScope(
-      canPop: !_canGoBack && _windows?.isCreating != true,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : onBack?.call(),
-      child: TsukuyomiScaffold(
-        appBar: TsukuyomiAppBar(
-          leading: BackButton(onPressed: _leave),
-          title: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(_title.isEmpty || isUrl ? l10n.webView : _title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(_url.host, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          actions: [
-            if (_canGoBack) ...[
-              IconButton(
-                onPressed: _controller?.goBack,
-                tooltip: l10n.goBack,
-                icon: const Icon(Icons.chevron_left),
-              ),
-            ],
-            IconButton(
-              onPressed: failed ? _retry : _controller?.reload,
-              tooltip: l10n.refresh,
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (failed) ...[
-                Center(child: Text(l10n.loadFailed)),
-              ] else if (snapshot.data case final webView?) ...[
-                webView,
-              ],
-              if (_controller != null && _progress < 100) ...[
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: LinearProgressIndicator(value: _progress / 100),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -156,6 +106,61 @@ class _WebViewPageState extends State<WebViewPage> {
   @override
   Widget build(BuildContext context) {
     if (_closed) return const SizedBox.shrink();
-    return FutureBuilder(future: _webView, builder: _buildPage);
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    final onBack = _canGoBack ? _controller?.goBack : _leave;
+    final url = _url.toString();
+    final isUrl = _title == url || '${_url.scheme}://$_title' == url;
+    return FutureBuilder(
+      future: _webView,
+      builder: (_, snapshot) {
+        final failed = snapshot.connectionState == ConnectionState.done && snapshot.hasError;
+        return PopScope(
+          canPop: !_canGoBack && _windows?.isCreating != true,
+          onPopInvokedWithResult: (didPop, _) => didPop ? null : onBack?.call(),
+          child: TsukuyomiScaffold(
+            appBar: TsukuyomiAppBar(
+              leading: BackButton(onPressed: _leave),
+              title: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_title.isEmpty || isUrl ? l10n.webView : _title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(_url.host, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              actions: [
+                if (_canGoBack) ...[
+                  IconButton(
+                    onPressed: _controller?.goBack,
+                    tooltip: l10n.goBack,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ],
+                IconButton(
+                  onPressed: failed ? _retry : _controller?.reload,
+                  tooltip: l10n.refresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (failed) ...[
+                    Center(child: Text(l10n.loadFailed)),
+                  ] else if (snapshot.data case final webView?) ...[
+                    webView,
+                  ],
+                  if (_controller != null && _progress < 100) ...[
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: LinearProgressIndicator(value: _progress / 100),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
