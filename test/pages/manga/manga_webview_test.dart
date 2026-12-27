@@ -15,6 +15,18 @@ void main() {
     expect(find.byIcon(Icons.public), findsNothing);
   });
 
+  testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
+    final platform = _WebPlatform();
+    InAppWebViewPlatform.instance = platform;
+    await _pumpManga(tester, 'https://books.example/series/1');
+    await tester.tap(find.byTooltip('WebView'));
+    await _pumpTransition(tester);
+
+    expect(platform.browser.url, 'https://developer.microsoft.com/microsoft-edge/webview2/');
+    expect(find.text('manga-title-1'), findsOneWidget);
+    expect(find.byType(InAppWebView), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
     const url = 'https://books.example/series/1?lang=en#read';
     final platform = _WebPlatform();
@@ -27,11 +39,13 @@ void main() {
     expect(params.initialUrlRequest?.url.toString(), url);
     final controller = _Controller();
     params.onWebViewCreated!(controller);
+    params.onTitleChanged!(controller, 'Book');
     params.onUpdateVisitedHistory!(controller, WebUri('https://reader.example/1'), false);
     await tester.pump();
     await tester.pump();
+    expect(find.text('Book'), findsOneWidget);
     expect(find.text('reader.example'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.tap(find.byTooltip('Refresh'));
     expect(controller.reloads, 1);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -85,8 +99,32 @@ class _Manga extends MangaController {
 }
 
 class _WebPlatform extends InAppWebViewPlatform {
+  final browser = _Browser();
+
+  @override
+  PlatformWebViewEnvironment createPlatformWebViewEnvironmentStatic() => _Environment();
+
+  @override
+  PlatformInAppBrowser createPlatformInAppBrowserStatic() => browser;
+
   @override
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(PlatformInAppWebViewWidgetCreationParams params) => _WebView(params);
+}
+
+class _Environment extends PlatformWebViewEnvironment {
+  _Environment() : super.implementation(const PlatformWebViewEnvironmentCreationParams());
+
+  @override
+  Future<String?> getAvailableVersion({String? browserExecutableFolder}) async => null;
+}
+
+class _Browser extends PlatformInAppBrowser {
+  _Browser() : super.implementation(const PlatformInAppBrowserCreationParams());
+
+  String? url;
+
+  @override
+  Future<void> openWithSystemBrowser({required WebUri url}) async => this.url = url.toString();
 }
 
 class _WebView extends PlatformInAppWebViewWidget {

@@ -297,6 +297,16 @@ color: manga.favorite ? colors.secondary : null,
 tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
 ```
 
+- 按钮和提示文案优先复用简短的通用名称，操作对象明确时省略页面或功能名称，如：
+
+```dart
+// Bad
+tooltip: l10n.refreshWebPage, // 刷新网页
+
+// Good
+tooltip: l10n.refresh, // 刷新
+```
+
 ### 组件目录
 
 - 与应用强关联的公共组件和配套文件放在 `lib/core/widgets/`，通用组件按功能放在 `lib/widgets/` 的对应子目录，如：

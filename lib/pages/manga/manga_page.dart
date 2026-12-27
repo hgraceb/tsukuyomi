@@ -161,7 +161,7 @@ class _MangaPageSliverAppBar extends StatelessWidget {
             if (manga.url.httpUri case final url?) ...[
               IconButton(
                 onPressed: () => WebViewPage.open(context, url),
-                tooltip: l10n.openWebPage,
+                tooltip: l10n.webView,
                 icon: const Icon(Icons.public),
               ),
             ],

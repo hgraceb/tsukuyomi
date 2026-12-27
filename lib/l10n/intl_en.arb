@@ -4,9 +4,7 @@
   "libraryTitle": "Library",
   "addToLibrary": "Add to library",
   "removeFromLibrary": "Remove from library",
-  "openWebPage": "Open manga website",
-  "refreshWebPage": "Refresh page",
-  "webViewUnavailable": "Cannot open the page. Check that the WebView2 Runtime is installed.",
+  "webView": "WebView",
   "updateTitle": "Updates",
   "updateProgress": "{downloaded} / {public} · {total}",
   "@updateProgress": {"placeholders": {"downloaded": {"type": "String"}, "public": {"type": "String"}, "total": {"type": "String"}}},
@@ -35,6 +33,7 @@
   "navigationNext": "Next",
   "imagesLoadError": "Images load error",
   "loadFailed": "Load failed",
+  "refresh": "Refresh",
   "retry": "Retry",
   "retryAll": "Retry all"
 }

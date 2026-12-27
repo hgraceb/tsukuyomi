@@ -43,9 +43,9 @@ extension on BuildContext {
     }
   }
 
-  Widget? buildLeading(bool hasLeading) {
+  Widget? buildLeading(bool hasLeading, [Widget? leading]) {
     if (hasLeading) {
-      return Row(children: [const SizedBox(width: _kPaddingWidth), appBarLeading]);
+      return Row(children: [const SizedBox(width: _kPaddingWidth), leading ?? appBarLeading]);
     } else {
       return null;
     }
@@ -60,31 +60,41 @@ extension on BuildContext {
   }
 }
 
-class TsukuyomiAppBar extends StatelessWidget {
+class TsukuyomiAppBar extends StatelessWidget implements PreferredSizeWidget {
   const TsukuyomiAppBar({
     super.key,
+    this.leading,
     this.title,
+    this.actions,
     this.elevation,
     this.backgroundColor,
   });
 
+  final Widget? leading;
+
   final Widget? title;
+
+  final List<Widget>? actions;
 
   final double? elevation;
 
   final Color? backgroundColor;
 
   @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
   Widget build(BuildContext context) {
-    final hasLeading = context.hasLeading;
+    final hasLeading = leading != null || context.hasLeading;
     return AppBar(
       elevation: elevation,
       backgroundColor: backgroundColor,
       titleSpacing: hasLeading ? _kPaddingWidth : 16.0,
       toolbarHeight: kToolbarHeight,
       leadingWidth: context.getLeadingWidth(hasLeading),
-      leading: context.buildLeading(hasLeading),
+      leading: context.buildLeading(hasLeading, leading),
       title: title,
+      actions: context.buildActions(actions),
     );
   }
 }
