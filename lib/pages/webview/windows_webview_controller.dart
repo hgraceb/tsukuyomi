@@ -21,27 +21,20 @@ class WindowsWebViewController with WindowListener {
 
   bool get isCreating => !_created.isCompleted;
 
+  /// 网页数据保存在应用目录，避免写入安装目录
+  static Future<WebViewEnvironment> _createEnvironment() async {
+    final directory = await getApplicationSupportDirectory();
+    return WebViewEnvironment.create(
+      settings: WebViewEnvironmentSettings(userDataFolder: path.join(directory.path, 'WebView')),
+    );
+  }
+
   /// 缺少 WebView2 时打开运行时说明页
   static Future<bool> checkRuntime() async {
     if (await WebViewEnvironment.getAvailableVersion() != null) return true;
     final website = WebUri('https://developer.microsoft.com/microsoft-edge/webview2');
     unawaited(InAppBrowser.openWithSystemBrowser(url: website));
     return false;
-  }
-
-  @override
-  Future<void> onWindowClose() async {
-    windowManager.removeListener(this);
-    // WebView2 异步创建和释放，先移除网页，收到浏览器退出通知后再关主窗口
-    final environment = _environment!;
-    final exited = Completer<void>();
-    environment.onBrowserProcessExited = (_) => exited.complete();
-    await prepareToLeave();
-    if (!_disposed) onClose();
-    await exited.future.timeout(_timeout, onTimeout: () {});
-    environment.onBrowserProcessExited = null;
-    await windowManager.setPreventClose(false);
-    await windowManager.close();
   }
 
   Future<WebViewEnvironment> initialize() async {
@@ -96,11 +89,18 @@ class WindowsWebViewController with WindowListener {
     unawaited(windowManager.setPreventClose(false).whenComplete(() => windowManager.removeListener(this)));
   }
 
-  /// 网页数据保存在应用目录，避免写入安装目录
-  static Future<WebViewEnvironment> _createEnvironment() async {
-    final directory = await getApplicationSupportDirectory();
-    return WebViewEnvironment.create(
-      settings: WebViewEnvironmentSettings(userDataFolder: path.join(directory.path, 'WebView')),
-    );
+  @override
+  Future<void> onWindowClose() async {
+    windowManager.removeListener(this);
+    // WebView2 异步创建和释放，先移除网页，收到浏览器退出通知后再关主窗口
+    final environment = _environment!;
+    final exited = Completer<void>();
+    environment.onBrowserProcessExited = (_) => exited.complete();
+    await prepareToLeave();
+    if (!_disposed) onClose();
+    await exited.future.timeout(_timeout, onTimeout: () {});
+    environment.onBrowserProcessExited = null;
+    await windowManager.setPreventClose(false);
+    await windowManager.close();
   }
 }

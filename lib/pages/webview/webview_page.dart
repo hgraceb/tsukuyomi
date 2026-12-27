@@ -17,8 +17,8 @@ class WebViewPage extends StatefulWidget {
 
   static Future<void> open(BuildContext context, Uri url) async {
     if (_opening) return;
-    _opening = true;
     try {
+      _opening = true;
       if (kIsWindows && !await WindowsWebViewController.checkRuntime()) return;
       if (context.mounted) await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
     } finally {
@@ -41,23 +41,16 @@ class _WebViewPageState extends State<WebViewPage> {
   bool _closed = false;
   int _progress = 0;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final controller = _controller;
-    if (controller != null) unawaited(_windows?.updateColorScheme(controller, Theme.brightnessOf(context)));
-  }
+  void _removeWebView() => setState(() => _closed = true);
 
-  @override
-  void dispose() {
-    _windows?.dispose();
-    super.dispose();
-  }
+  void _retry() => setState(() => _webView = _createWebView());
 
-  @override
-  Widget build(BuildContext context) {
-    if (_closed) return const SizedBox.shrink();
-    return FutureBuilder(future: _webView, builder: _buildPage);
+  void _onRenderProcessGone() {
+    if (!mounted || _closed || ModalRoute.isCurrentOf(context) != true) return;
+    _removeWebView();
+    final l10n = TsukuyomiLocalizations.of(context)!;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.loadFailed)));
+    context.pop();
   }
 
   Future<InAppWebView> _createWebView() async {
@@ -69,29 +62,13 @@ class _WebViewPageState extends State<WebViewPage> {
       onUpdateVisitedHistory: _updateHistory,
       onTitleChanged: (_, title) => setState(() => _title = title?.trim() ?? ''),
       onProgressChanged: (_, progress) => setState(() => _progress = progress),
+      onRenderProcessGone: (_, _) => _onRenderProcessGone(),
       onWebViewCreated: (controller) async {
         if (!mounted) return;
         setState(() => _controller = controller);
         await _windows?.onCreated(controller, Theme.brightnessOf(context), request);
       },
-      onRenderProcessGone: (_, _) => _onRenderProcessGone(),
     );
-  }
-
-  void _removeWebView() => setState(() => _closed = true);
-
-  void _retry() {
-    setState(() {
-      _webView = _createWebView();
-    });
-  }
-
-  void _onRenderProcessGone() {
-    if (!mounted || _closed || ModalRoute.isCurrentOf(context) != true) return;
-    _removeWebView();
-    final l10n = TsukuyomiLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.loadFailed)));
-    context.pop();
   }
 
   Future<void> _leave() async {
@@ -161,5 +138,24 @@ class _WebViewPageState extends State<WebViewPage> {
         ),
       ),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = _controller;
+    if (controller != null) unawaited(_windows?.updateColorScheme(controller, Theme.brightnessOf(context)));
+  }
+
+  @override
+  void dispose() {
+    _windows?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_closed) return const SizedBox.shrink();
+    return FutureBuilder(future: _webView, builder: _buildPage);
   }
 }

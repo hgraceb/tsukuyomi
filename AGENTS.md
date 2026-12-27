@@ -309,10 +309,12 @@ tooltip: l10n.refresh, // 刷新
 
 ### 方法顺序
 
-- 同一类的 `@override` 方法集中放在自定义实例方法之前，`State` 的生命周期方法排在 `build` 前，如：
+- 静态方法单独成组，实例方法优先按私有方法、公有方法、重写方法分组排列，组件的生命周期方法集中放在 `build` 前，如：
 
 ```dart
 // Bad
+void clear() => _controller.clear();
+
 @override
 void dispose() {
   _controller.dispose();
@@ -325,6 +327,10 @@ void _search(String text) => widget.onSearch(text.trim());
 Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
 
 // Good
+void _search(String text) => widget.onSearch(text.trim());
+
+void clear() => _controller.clear();
+
 @override
 void dispose() {
   _controller.dispose();
@@ -333,8 +339,26 @@ void dispose() {
 
 @override
 Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
+```
 
-void _search(String text) => widget.onSearch(text.trim());
+- Riverpod 控制器优先将初始化状态的 `build` 放在自定义方法之前，如：
+
+```dart
+// Bad
+String _normalize(String text) => text.trim();
+
+void search(String text) => state = _normalize(text);
+
+@override
+String build() => '';
+
+// Good
+@override
+String build() => '';
+
+String _normalize(String text) => text.trim();
+
+void search(String text) => state = _normalize(text);
 ```
 
 ### 组件目录
