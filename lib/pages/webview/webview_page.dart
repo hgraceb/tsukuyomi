@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as path;
@@ -23,12 +22,7 @@ class WebViewPage extends StatefulWidget {
       return;
     }
     if (!context.mounted) return;
-    await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => WebViewPage(url: url),
-      ),
-    );
+    await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
   }
 
   @override
@@ -133,7 +127,7 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
         appBar: TsukuyomiAppBar(
           backgroundColor: Colors.transparent,
           elevation: 0.0,
-          leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
+          leading: CloseButton(onPressed: () => context.pop()),
           title: ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(hasTitle ? title : _host, maxLines: 1, overflow: TextOverflow.ellipsis),

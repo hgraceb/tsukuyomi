@@ -9,3 +9,4 @@ export 'search/search_page.dart';
 export 'settings/settings_page.dart';
 export 'theme/theme_preview_page.dart';
 export 'update/update_page.dart';
+export 'webview/webview_page.dart';

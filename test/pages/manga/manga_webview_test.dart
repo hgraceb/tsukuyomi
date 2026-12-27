@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_controller.dart';
-import 'package:tsukuyomi/pages/manga/manga_page.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
@@ -28,14 +29,18 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
-    const url = 'https://books.example/series/1?lang=en#read';
+    const url = 'https://books.example/series/1?lang=en&next=%2Fread%3Fp%3D2#read';
     final platform = _WebPlatform();
     InAppWebViewPlatform.instance = platform;
     await _pumpManga(tester, url);
     await tester.tap(find.byIcon(Icons.open_in_new));
     await _pumpTransition(tester);
 
-    final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
+    final webView = find.byType(InAppWebView);
+    final route = ModalRoute.of(tester.element(webView)) as PageRoute<dynamic>;
+    expect(route.settings.name, TsukuyomiRouter.webView.name);
+    expect(route.fullscreenDialog, isFalse);
+    final params = tester.widget<InAppWebView>(webView).platform.params;
     expect(params.initialUrlRequest?.url.toString(), url);
     final controller = _Controller();
     params.onWebViewCreated!(controller);
@@ -50,23 +55,28 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(controller.backs, 1);
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(webView, findsOneWidget);
 
     await tester.tap(find.byType(CloseButton));
     await _pumpTransition(tester);
     expect(find.text('manga-title-1'), findsOneWidget);
-    expect(find.byType(InAppWebView), findsNothing);
+    expect(webView, findsNothing);
   });
 }
 
 Future<void> _pumpManga(WidgetTester tester, String url) async {
+  final router = TsukuyomiRouterConfig(initialLocation: '/manga/1');
+  addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [mangaControllerProvider('1').overrideWith(() => _Manga(url))],
-      child: const MaterialApp(
+      overrides: [
+        favoriteMangasGroupBySourceProvider.overrideWith((ref) async => {}),
+        mangaControllerProvider('1').overrideWith(() => _Manga(url)),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
         localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
         supportedLocales: TsukuyomiLocalizations.supportedLocales,
-        home: MangaPage(mangaId: '1'),
       ),
     ),
   );
