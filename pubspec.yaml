@@ -72,6 +72,10 @@ dependencies:
   collection: 1.19.1
   # 网络请求
   dio: 5.11.1
+  # 内置网页
+  flutter_inappwebview: 6.2.0-beta.3
+  # 桌面窗口管理
+  window_manager: 0.4.3
   # 软键盘可见性
   flutter_keyboard_visibility: 6.0.0
   # 数据编解码

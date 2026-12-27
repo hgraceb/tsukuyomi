@@ -32,6 +32,8 @@
 
 ## 本地构建
 
+- Windows 构建需要将 [NuGet CLI](https://learn.microsoft.com/zh-cn/nuget/install-nuget-client-tools) 所在目录加入 `PATH`，打开内置网页需要 [WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)
+
 - 生成本地化语言配置
 
 ```sh

@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/pages/manga/manga_controller.dart';
+import 'package:tsukuyomi/pages/manga/manga_page.dart';
+
+import '../../fixtures/update_fixtures.dart';
+
+void main() {
+  testWidgets('A manga without a web URL has no website action', (tester) async {
+    await _pumpManga(tester, '123,456');
+    expect(find.text('manga-title-1'), findsOneWidget);
+    expect(find.byIcon(Icons.public), findsNothing);
+  });
+
+  testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
+    const url = 'https://books.example/series/1?lang=en#read';
+    final platform = _WebPlatform();
+    InAppWebViewPlatform.instance = platform;
+    await _pumpManga(tester, url);
+    await tester.tap(find.byIcon(Icons.public));
+    await _pumpTransition(tester);
+
+    final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
+    expect(params.initialUrlRequest?.url.toString(), url);
+    final controller = _Controller();
+    params.onWebViewCreated!(controller);
+    params.onUpdateVisitedHistory!(controller, WebUri('https://reader.example/1'), false);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('reader.example'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.refresh));
+    expect(controller.reloads, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(controller.backs, 1);
+    expect(find.byType(InAppWebView), findsOneWidget);
+
+    await tester.tap(find.byType(CloseButton));
+    await _pumpTransition(tester);
+    expect(find.text('manga-title-1'), findsOneWidget);
+    expect(find.byType(InAppWebView), findsNothing);
+  });
+}
+
+Future<void> _pumpManga(WidgetTester tester, String url) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [mangaControllerProvider('1').overrideWith(() => _Manga(url))],
+      child: const MaterialApp(
+        localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
+        supportedLocales: TsukuyomiLocalizations.supportedLocales,
+        home: MangaPage(mangaId: '1'),
+      ),
+    ),
+  );
+  await _pumpTransition(tester);
+}
+
+Future<void> _pumpTransition(WidgetTester tester) async {
+  // 详情页有持续动画，只等待页面切换完成
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+class _Manga extends MangaController {
+  _Manga(this.url);
+
+  final String url;
+
+  @override
+  Future<MangaState> build(String mangaId) async => MangaState(
+    source: UpdateSourceFixture(),
+    manga: mangaFixture(1).copyWith(url: url, cover: ''),
+    chapters: [
+      MangaChapter(chapter: chaptersFixture(1).first, download: null, downloaded: false, enabled: true, downloadPercent: null),
+    ],
+  );
+
+  @override
+  Future<void> refreshChapters() async => fail('Web navigation should not refresh chapters');
+}
+
+class _WebPlatform extends InAppWebViewPlatform {
+  @override
+  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(PlatformInAppWebViewWidgetCreationParams params) => _WebView(params);
+}
+
+class _WebView extends PlatformInAppWebViewWidget {
+  _WebView(super.params) : super.implementation();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+
+  @override
+  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) => throw UnimplementedError();
+
+  @override
+  void dispose() {}
+}
+
+class _Controller extends Fake implements InAppWebViewController {
+  int reloads = 0;
+  int backs = 0;
+
+  @override
+  Future<bool> canGoBack() async => true;
+
+  @override
+  Future<void> goBack() async => backs++;
+
+  @override
+  Future<void> reload() async => reloads++;
+}

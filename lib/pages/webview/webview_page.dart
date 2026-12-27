@@ -1,0 +1,167 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import 'package:tsukuyomi/core/core.dart';
+import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:window_manager/window_manager.dart';
+
+/// 内置网页
+class WebViewPage extends StatefulWidget {
+  const WebViewPage({super.key, required this.url});
+
+  final Uri url;
+
+  static Future<void> open(BuildContext context, Uri url) {
+    return Navigator.of(context).push(
+      CupertinoPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => WebViewPage(url: url),
+      ),
+    );
+  }
+
+  @override
+  State<WebViewPage> createState() => _WebViewPageState();
+}
+
+class _WebViewPageState extends State<WebViewPage> with WindowListener {
+  static final _windows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  static final _environment = _createEnvironment();
+
+  late final _webView = FutureBuilder(future: _prepareWebView(), builder: _buildWebView);
+
+  final _created = Completer<void>();
+  InAppWebViewController? _controller;
+  late String _host = widget.url.host;
+  String? _title;
+  bool _canGoBack = false;
+  bool _closing = false;
+  int _progress = 0;
+
+  Future<WebViewEnvironment?> _prepareWebView() async {
+    if (!_windows) return null;
+    final environment = await _environment;
+    if (environment == null) return null;
+    await windowManager.ensureInitialized();
+    if (!mounted) return null;
+    windowManager.addListener(this);
+    await windowManager.setPreventClose(true);
+    return environment;
+  }
+
+  @override
+  void dispose() {
+    if (_windows) {
+      windowManager.removeListener(this);
+      unawaited(windowManager.setPreventClose(false));
+    }
+    super.dispose();
+  }
+
+  @override
+  Future<void> onWindowClose() async {
+    if (_closing) return;
+    _closing = true;
+    // WebView2 异步创建和释放，先移除网页，收到浏览器退出通知后再关主窗口
+    const timeout = Duration(seconds: 3);
+    final environment = (await _environment)!;
+    final exited = Completer<void>();
+    environment.onBrowserProcessExited = (_) => exited.complete();
+    await _created.future.timeout(timeout, onTimeout: () {});
+    if (mounted) setState(() => _controller = null);
+    await exited.future.timeout(timeout, onTimeout: () {});
+    environment.onBrowserProcessExited = null;
+    await windowManager.setPreventClose(false);
+    await windowManager.close();
+  }
+
+  /// Windows 的网页数据保存在应用目录，避免写入安装目录
+  static Future<WebViewEnvironment?> _createEnvironment() async {
+    if (await WebViewEnvironment.getAvailableVersion() == null) return null;
+    final directory = await getApplicationSupportDirectory();
+    return WebViewEnvironment.create(
+      settings: WebViewEnvironmentSettings(userDataFolder: path.join(directory.path, 'WebView')),
+    );
+  }
+
+  Future<void> _updateHistory(InAppWebViewController controller, WebUri? url, bool? isReload) async {
+    final canGoBack = await controller.canGoBack();
+    if (!mounted) return;
+    setState(() {
+      _host = url?.host ?? widget.url.host;
+      _canGoBack = canGoBack;
+    });
+  }
+
+  Widget _buildWebView(BuildContext context, AsyncSnapshot<WebViewEnvironment?> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) return const SizedBox.shrink();
+    if (_windows && !snapshot.hasData) {
+      return Center(child: Text(TsukuyomiLocalizations.of(context)!.webViewUnavailable));
+    }
+    return InAppWebView(
+      webViewEnvironment: snapshot.data,
+      initialUrlRequest: URLRequest(url: WebUri.uri(widget.url)),
+      onWebViewCreated: (controller) {
+        _created.complete();
+        if (mounted) setState(() => _controller = controller);
+      },
+      onUpdateVisitedHistory: _updateHistory,
+      onTitleChanged: (_, title) => setState(() => _title = title),
+      onProgressChanged: (_, progress) => setState(() => _progress = progress),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_closing) return const SizedBox.shrink();
+    final title = _title;
+    return PopScope(
+      canPop: !_canGoBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _controller?.goBack();
+      },
+      child: TsukuyomiScaffold(
+        appBar: AppBar(
+          leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
+          titleSpacing: 0.0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_host, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (title != null && title.isNotEmpty) ...[
+                Text(title, style: Theme.of(context).textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ],
+          ),
+          actions: [
+            if (_canGoBack) BackButton(onPressed: _controller?.goBack),
+            IconButton(
+              onPressed: _controller?.reload,
+              tooltip: TsukuyomiLocalizations.of(context)!.refreshWebPage,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _webView,
+              if (_controller != null && _progress < 100) ...[
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: LinearProgressIndicator(value: _progress / 100),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
