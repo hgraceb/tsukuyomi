@@ -124,14 +124,11 @@ class _WebViewPageState extends State<WebViewPage> with WindowListener {
 
   Widget _buildWebView(BuildContext context, AsyncSnapshot<WebViewEnvironment?> snapshot) {
     if (snapshot.connectionState != ConnectionState.done) return const SizedBox.shrink();
-    if (snapshot.hasError) {
-      return Center(child: Text(TsukuyomiLocalizations.of(context)!.loadFailed));
-    }
+    if (snapshot.hasError) return Center(child: Text(TsukuyomiLocalizations.of(context)!.loadFailed));
     final request = URLRequest(url: WebUri.uri(widget.url));
     return InAppWebView(
       webViewEnvironment: snapshot.data,
-      // Windows 在首次加载网页前设置配色偏好
-      initialUrlRequest: kIsWindows ? null : request,
+      initialUrlRequest: kIsWindows ? null : request, // Windows 在首次加载网页前设置配色偏好
       onWebViewCreated: (controller) async {
         _created.complete();
         if (!mounted || _closing) return;
