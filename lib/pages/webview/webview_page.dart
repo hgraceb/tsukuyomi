@@ -44,14 +44,22 @@ class _WebViewPageState extends State<WebViewPage> {
 
   Future<void> _open() async {
     if (_failed) setState(() => _failed = false);
-    final session = await WebViewSession.create(mode: WebViewSessionMode.shared);
-    if (session == null) {
-      if (mounted) setState(() => _failed = true);
+    final session = await _createSession();
+    if (!mounted) {
+      await session?.close();
       return;
     }
+    setState(() {
+      _session = session;
+      _failed = session == null;
+    });
+  }
+
+  Future<WebViewSession?> _createSession() async {
+    final session = await WebViewSession.create(mode: WebViewSessionMode.shared);
+    if (session == null || !mounted) return session;
 
     try {
-      if (!mounted) return;
       final controller = session.controller;
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await controller.setOnProcessFailed(_onProcessFailed);
@@ -68,12 +76,10 @@ class _WebViewPageState extends State<WebViewPage> {
         ),
       );
       if (mounted) await controller.loadRequest(widget.url);
-      if (mounted) setState(() => _session = session);
+      return session;
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    } finally {
-      // 创建期间返回或初始化失败时，页面不会接管这个会话
-      if (_session != session) await session.close();
+      await session.close();
+      return null;
     }
   }
 

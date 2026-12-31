@@ -116,6 +116,28 @@ void main() {
     expect(platform.controllers.last.closes, 1);
   });
 
+  testWidgets('A failed initial request closes the created session and allows a retry', (tester) async {
+    final ready = Completer<void>();
+    platform.ready = ready.future;
+    await _pumpManga(tester, 'https://books.example/series/1');
+    await tester.tap(find.byTooltip('WebView'));
+    await _pumpTransition(tester);
+    final first = platform.controllers.single;
+    first.failLoad = true;
+    ready.complete();
+    await _pumpTransition(tester);
+    expect(first.closes, 1);
+    expect(find.text('Load failed'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await _pumpTransition(tester);
+    expect(find.byType(WebViewWidget), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await _pumpTransition(tester);
+    expect(first.closes, 1);
+    expect(platform.controllers.last.closes, 1);
+  });
+
   testWidgets(
     'Android returns to the manga after losing the renderer and can reopen the website',
     (tester) async {
@@ -306,6 +328,7 @@ class _Controller extends PlatformWebViewController {
   late _Navigation navigation;
   late FutureOr<void> Function(WebViewProcessFailure) onFailure;
   Uri? url;
+  bool failLoad = false;
   int closes = 0;
   int reloads = 0;
   int backs = 0;
@@ -326,7 +349,10 @@ class _Controller extends PlatformWebViewController {
   Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async => navigation = handler as _Navigation;
 
   @override
-  Future<void> loadRequest(LoadRequestParams params) async => url = params.uri;
+  Future<void> loadRequest(LoadRequestParams params) async {
+    if (failLoad) throw PlatformException(code: 'load');
+    url = params.uri;
+  }
 
   @override
   Future<bool> canGoBack() async => true;
