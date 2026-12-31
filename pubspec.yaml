@@ -73,9 +73,11 @@ dependencies:
   # 网络请求
   dio: 5.11.1
   # 内置网页
-  flutter_inappwebview: 6.2.0-beta.3
-  # 桌面窗口管理
-  window_manager: 0.4.3
+  webview_all: 1.5.6
+  # Windows 网页运行时
+  webview_all_windows: 1.5.6
+  # 打开外部链接
+  url_launcher: 6.3.2
   # 软键盘可见性
   flutter_keyboard_visibility: 6.0.0
   # 数据编解码
@@ -91,6 +93,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: 6.0.0
+  # 网页平台接口
+  webview_platform_interface: 1.5.6
 
   # 代码生成入口：dart run melos run generate
   melos: 7.8.1

@@ -2,19 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tsukuyomi/core/core.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
 import 'package:tsukuyomi/pages/library/library_service.dart';
 import 'package:tsukuyomi/pages/manga/manga_controller.dart';
+import 'package:webview_all/webview_all.dart';
+import 'package:webview_platform_interface/webview_platform_interface.dart';
 
 import '../../fixtures/update_fixtures.dart';
 
-const _windowChannel = MethodChannel('window_manager');
-
 void main() {
+  late _WebPlatform platform;
+
+  setUp(() {
+    platform = _WebPlatform();
+    WebViewPlatform.instance = platform;
+  });
+
   testWidgets('A manga without a web URL has no website action', (tester) async {
     await _pumpManga(tester, '123,456');
     expect(find.text('manga-title-1'), findsOneWidget);
@@ -22,222 +28,158 @@ void main() {
   });
 
   testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
-    final platform = _WebPlatform();
-    platform.environment.version.complete(null);
-    InAppWebViewPlatform.instance = platform;
+    _mockRuntime(tester, Future.value(null));
+    String? website;
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+      website = call.arguments['url'];
+      return true;
+    });
     await _pumpManga(tester, 'https://books.example/series/1');
     await tester.tap(find.byTooltip('WebView'));
     await _pumpTransition(tester);
 
-    expect(platform.browser.url, 'https://developer.microsoft.com/microsoft-edge/webview2');
+    expect(website, 'https://developer.microsoft.com/microsoft-edge/webview2');
     expect(find.text('manga-title-1'), findsOneWidget);
-    expect(find.byType(InAppWebView), findsNothing);
+    expect(platform.controllers, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('Windows WebView opens once, follows the theme and exits first', (tester) async {
-    const url = 'https://books.example/series/1';
-    final events = _mockWindow(tester);
-    final platform = _WebPlatform();
-    InAppWebViewPlatform.instance = platform;
-    final theme = ValueNotifier(ThemeData.dark());
-    addTearDown(theme.dispose);
-    await _pumpManga(
-      tester,
-      url,
-      builder: (context, child) => ValueListenableBuilder(
-        valueListenable: theme,
-        builder: (_, data, child) => Theme(data: data, child: child!),
-        child: child,
-      ),
-    );
-
-    // 检查 WebView2 期间连续点击，只打开一个网页
+  testWidgets('Repeated taps during the runtime check open one website', (tester) async {
+    final version = Completer<String?>();
+    _mockRuntime(tester, version.future);
+    await _pumpManga(tester, 'https://books.example/series/1');
     final button = find.byTooltip('WebView');
     await tester.tap(button);
     await tester.tap(button);
-    platform.environment.version.complete('1.0');
+    version.complete('1.0');
     await _pumpTransition(tester);
+    expect(find.byType(WebViewWidget, skipOffstage: false), findsOneWidget);
+    expect(platform.controllers.single.params.sessionMode, WebViewSessionMode.shared);
 
-    final webView = find.byType(InAppWebView, skipOffstage: false);
-    expect(webView, findsOneWidget);
-    expect(events, ['preventClose=true']);
-    final params = tester.widget<InAppWebView>(webView).platform.params;
-    expect(params.initialUrlRequest, isNull);
-    final controller = _Controller();
-    params.onWebViewCreated!(controller);
-    await tester.pump();
-    expect(controller.events, ['dark', url]);
-
-    // 切换主题只更新网页配色
-    theme.value = ThemeData.light();
-    await tester.pump();
-    expect(controller.events, ['dark', url, 'light']);
-
-    // 关闭网页后可以再次打开
     await tester.tap(find.byType(BackButton));
     await _pumpTransition(tester);
-    expect(webView, findsNothing);
+    expect(platform.controllers.single.closes, 1);
     expect(find.text('manga-title-1'), findsOneWidget);
-    expect(events, ['preventClose=true', 'preventClose=false']);
-    events.clear();
-
-    await tester.tap(button);
-    await _pumpTransition(tester);
-    final reopened = tester.widget<InAppWebView>(webView).platform.params;
-    expect(events, ['preventClose=true']);
-
-    // 创建网页时关闭主窗口，等创建完成才能移除网页
-    await _closeWindow(tester);
-    expect(webView, findsOneWidget);
-    reopened.onWebViewCreated!(_Controller());
-    await tester.pump();
-    await tester.pump();
-    expect(webView, findsNothing);
-    expect(events, ['preventClose=true']);
-
-    // 浏览器退出后才解除保护并关闭主窗口
-    reopened.webViewEnvironment!.onBrowserProcessExited!(BrowserProcessExitedDetail(kind: BrowserProcessExitKind.NORMAL));
-    await tester.pump();
-    expect(events, ['preventClose=true', 'preventClose=false', 'close']);
-    await tester.binding.handlePopRoute();
-    await _pumpTransition(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('Windows still handles close while releasing the window on back', (tester) async {
-    final released = Completer<void>();
-    final events = _mockWindow(tester, release: released.future);
-    await _pumpWindowsManga(tester);
+  testWidgets(
+    'Back during creation leaves immediately and releases the late session without loading',
+    (tester) async {
+      _mockRuntime(tester, Future.value('1.0'));
+      await _pumpManga(tester, 'https://books.example/series/1');
+      for (final systemBack in [false, true]) {
+        final ready = Completer<void>();
+        platform.ready = ready.future;
+        await tester.tap(find.byTooltip('WebView'));
+        await _pumpTransition(tester);
+        final controller = platform.controllers.last;
+        if (systemBack) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.byType(BackButton));
+        }
+        await _pumpTransition(tester);
+        expect(find.text('manga-title-1'), findsOneWidget);
+        ready.complete();
+        await tester.pump();
+        expect(controller.closes, 1);
+        expect(controller.url, isNull);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('Refresh recreates a failed session and then reloads the website', (tester) async {
+    final first = Completer<void>();
+    platform.ready = first.future;
+    await _pumpManga(tester, 'https://books.example/series/1');
     await tester.tap(find.byTooltip('WebView'));
     await _pumpTransition(tester);
-    final params = tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params;
-    params.onWebViewCreated!(_Controller());
-    await tester.pump();
-    await tester.tap(find.byType(BackButton));
+    first.completeError(PlatformException(code: 'creation'));
     await _pumpTransition(tester);
-    expect(events, ['preventClose=true', 'preventClose=false']);
-
-    await _closeWindow(tester);
-    released.complete();
-    params.webViewEnvironment!.onBrowserProcessExited!(BrowserProcessExitedDetail(kind: BrowserProcessExitKind.NORMAL));
-    await tester.pump();
-    expect(events.last, 'close');
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
-
-  testWidgets('Refresh retries Windows initialization before reloading the website', (tester) async {
-    final events = _mockWindow(tester, failOnce: true);
-    await _pumpWindowsManga(tester);
-    await tester.tap(find.byTooltip('WebView'));
-    await _pumpTransition(tester);
-
     expect(find.text('Load failed'), findsOneWidget);
-    expect(find.byType(InAppWebView), findsNothing);
-    expect(events, isEmpty);
+    expect(platform.controllers.single.closes, 1);
+
+    final second = Completer<void>();
+    platform.ready = second.future;
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pump();
     expect(find.text('Load failed'), findsNothing);
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh)).onPressed, isNull);
+    second.complete();
     await _pumpTransition(tester);
-    expect(events, ['preventClose=true']);
-
-    final controller = _Controller();
-    tester.widget<InAppWebView>(find.byType(InAppWebView)).platform.params.onWebViewCreated!(controller);
-    await tester.pump();
+    expect(find.byType(WebViewWidget), findsOneWidget);
     await tester.tap(find.byTooltip('Refresh'));
-    expect(controller.reloads, 1);
-    await tester.tap(find.byType(BackButton));
+    expect(platform.controllers.last.reloads, 1);
+    await tester.binding.handlePopRoute();
     await _pumpTransition(tester);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+    expect(platform.controllers.last.closes, 1);
+  });
 
-  testWidgets('Both back actions wait for Windows to finish creating the view', (tester) async {
-    final events = _mockWindow(tester);
-    await _pumpWindowsManga(tester);
-    for (final systemBack in [false, true]) {
-      events.clear();
+  testWidgets(
+    'Android returns to the manga after losing the renderer and can reopen the website',
+    (tester) async {
+      const url = 'http://books.example/series/1';
+      await _pumpManga(tester, url);
       await tester.tap(find.byTooltip('WebView'));
       await _pumpTransition(tester);
-      final view = find.byType(InAppWebView);
-      final params = tester.widget<InAppWebView>(view).platform.params;
-      if (systemBack) {
-        await tester.binding.handlePopRoute();
-      } else {
-        await tester.tap(find.byType(BackButton));
-      }
+      final controller = platform.controllers.single;
+      expect(controller.url.toString(), url);
+      controller.navigation.finished('$url/next');
+      await tester.pump();
+      controller.onFailure(
+        const WebViewProcessFailure(kind: WebViewProcessFailureKind.rendererExited, recovery: WebViewProcessRecovery.recreate),
+      );
       await _pumpTransition(tester);
-      expect(view, findsOneWidget);
-      expect(events, ['preventClose=true']);
-      final controller = _Controller();
-      params.onWebViewCreated!(controller);
-      await _pumpTransition(tester);
-      expect(controller.events, isEmpty);
-      expect(view, findsNothing);
+      expect(find.byType(WebViewWidget), findsNothing);
+      expect(controller.backs, 0);
+      expect(controller.closes, 1);
       expect(find.text('manga-title-1'), findsOneWidget);
-      expect(events, ['preventClose=true', 'preventClose=false']);
-    }
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      expect(find.text('Load failed'), findsOneWidget);
 
-  testWidgets('Android removes the lost renderer and returns to the manga', (tester) async {
-    InAppWebViewPlatform.instance = _WebPlatform();
-    const url = 'http://books.example/series/1';
-    await _pumpManga(tester, url);
-    await tester.tap(find.byTooltip('WebView'));
-    await _pumpTransition(tester);
-
-    final view = find.byType(InAppWebView);
-    final params = tester.widget<InAppWebView>(view).platform.params;
-    expect(params.initialUrlRequest?.url.toString(), url);
-    final controller = _Controller();
-    params.onWebViewCreated!(controller);
-    params.onUpdateVisitedHistory!(controller, WebUri('$url/next'), false);
-    await tester.pump();
-    await tester.pump();
-    params.onRenderProcessGone!(controller, RenderProcessGoneDetail(didCrash: false));
-    await _pumpTransition(tester);
-    expect(view, findsNothing);
-    expect(controller.backs, 0);
-    expect(find.text('manga-title-1'), findsOneWidget);
-    expect(find.text('Load failed'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('WebView'));
-    await _pumpTransition(tester);
-    expect(view, findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await _pumpTransition(tester);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+      await tester.tap(find.byTooltip('WebView'));
+      await _pumpTransition(tester);
+      expect(find.byType(WebViewWidget), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await _pumpTransition(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('The website keeps its URL and history without refreshing the manga', (tester) async {
     const url = 'https://books.example/series/1?lang=en&next=%2Fread%3Fp%3D2#read';
-    final platform = _WebPlatform();
-    InAppWebViewPlatform.instance = platform;
     await _pumpManga(tester, url);
     await tester.tap(find.byIcon(Icons.open_in_new));
     await _pumpTransition(tester);
 
-    final webView = find.byType(InAppWebView);
+    final webView = find.byType(WebViewWidget);
     final route = ModalRoute.of(tester.element(webView)) as PageRoute<dynamic>;
     expect(route.settings.name, TsukuyomiRouter.webView.name);
     expect(route.fullscreenDialog, isFalse);
-    final params = tester.widget<InAppWebView>(webView).platform.params;
-    expect(params.initialUrlRequest?.url.toString(), url);
+    final controller = platform.controllers.single;
+    expect(controller.url.toString(), url);
     final titlePosition = tester.getTopLeft(find.text('WebView'));
     final hostPosition = tester.getTopLeft(find.text('books.example'));
     expect(hostPosition.dy, greaterThan(titlePosition.dy));
     expect(find.byIcon(Icons.chevron_left), findsNothing);
 
-    final controller = _Controller();
-    params.onWebViewCreated!(controller);
-    params.onTitleChanged!(controller, 'Book');
-    params.onUpdateVisitedHistory!(controller, WebUri('https://reader.example/1'), false);
+    final navigation = controller.navigation;
+    navigation.progress(50);
+    navigation.title('Book');
+    navigation.change(const UrlChange(url: 'https://reader.example/1'));
     await tester.pump();
     await tester.pump();
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.5);
     expect(tester.getTopLeft(find.text('Book')), titlePosition);
     expect(tester.getTopLeft(find.text('reader.example')), hostPosition);
+    navigation.progress(100);
     for (final title in ['  ', 'reader.example/1', 'https://reader.example/1']) {
-      params.onTitleChanged!(controller, title);
+      navigation.title(title);
       await tester.pump();
       expect(tester.getTopLeft(find.text('WebView')), titlePosition);
       expect(tester.getTopLeft(find.text('reader.example')), hostPosition);
     }
-
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byTooltip('Go back'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
     expect(controller.backs, 1);
@@ -252,45 +194,19 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await _pumpTransition(tester);
     expect(controller.backs, 2);
+    expect(controller.closes, 1);
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(webView, findsNothing);
   });
 }
 
-Future<void> _pumpWindowsManga(WidgetTester tester) async {
-  final platform = _WebPlatform();
-  platform.environment.version.complete('1.0');
-  InAppWebViewPlatform.instance = platform;
-  await _pumpManga(tester, 'https://books.example/series/1');
+void _mockRuntime(WidgetTester tester, Future<String?> version) {
+  const name = 'com.abandoft.pigeon.webview_all_windows.WindowsWebViewHostApi.getWebViewVersion';
+  const channel = BasicMessageChannel<Object?>(name, StandardMessageCodec());
+  tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(channel, (_) async => [await version]);
 }
 
-Future<void> _closeWindow(WidgetTester tester) async {
-  final close = _windowChannel.codec.encodeMethodCall(const MethodCall('onEvent', {'eventName': 'close'}));
-  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(_windowChannel.name, close, (_) {});
-  await tester.pump();
-}
-
-List<String> _mockWindow(WidgetTester tester, {bool failOnce = false, Future<void>? release}) {
-  final events = <String>[];
-  final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => 'support');
-  messenger.setMockMethodCallHandler(_windowChannel, (call) async {
-    if (call.method == 'ensureInitialized' && failOnce) {
-      failOnce = false;
-      throw PlatformException(code: 'initialization');
-    }
-    if (call.method == 'setPreventClose') {
-      final prevent = call.arguments['isPreventClose'] as bool;
-      events.add('preventClose=$prevent');
-      if (!prevent) await release;
-    }
-    if (call.method == 'close') events.add('close');
-    return null;
-  });
-  return events;
-}
-
-Future<void> _pumpManga(WidgetTester tester, String url, {TransitionBuilder? builder}) async {
+Future<void> _pumpManga(WidgetTester tester, String url) async {
   final router = TsukuyomiRouterConfig(initialLocation: '/manga/1');
   addTearDown(router.dispose);
   await tester.pumpWidget(
@@ -301,7 +217,6 @@ Future<void> _pumpManga(WidgetTester tester, String url, {TransitionBuilder? bui
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        builder: builder,
         localizationsDelegates: TsukuyomiLocalizations.localizationsDelegates,
         supportedLocales: TsukuyomiLocalizations.supportedLocales,
       ),
@@ -335,71 +250,83 @@ class _Manga extends MangaController {
   Future<void> refreshChapters() async => fail('Web navigation should not refresh chapters');
 }
 
-class _WebPlatform extends InAppWebViewPlatform {
-  final browser = _Browser();
-  final environment = _Environment();
+class _WebPlatform extends WebViewPlatform {
+  final controllers = <_Controller>[];
+  Future<void>? ready;
 
   @override
-  PlatformWebViewEnvironment createPlatformWebViewEnvironmentStatic() => environment;
+  Future<WebViewSessionCapabilities> getSessionCapabilities() async => WebViewSessionCapabilities(canClose: true);
 
   @override
-  PlatformInAppBrowser createPlatformInAppBrowserStatic() => browser;
+  PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) {
+    final controller = _Controller(params, ready);
+    controllers.add(controller);
+    return controller;
+  }
 
   @override
-  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(PlatformInAppWebViewWidgetCreationParams params) => _WebView(params);
+  PlatformNavigationDelegate createPlatformNavigationDelegate(PlatformNavigationDelegateCreationParams params) => _Navigation(params);
+
+  @override
+  PlatformWebViewWidget createPlatformWebViewWidget(PlatformWebViewWidgetCreationParams params) => _WebView(params);
 }
 
-class _Environment extends PlatformWebViewEnvironment {
-  _Environment() : super.implementation(const PlatformWebViewEnvironmentCreationParams());
-
-  final version = Completer<String?>();
-
-  @override
-  Future<PlatformWebViewEnvironment> create({WebViewEnvironmentSettings? settings}) async => this;
-
-  @override
-  Future<String?> getAvailableVersion({String? browserExecutableFolder}) => version.future;
-}
-
-class _Browser extends PlatformInAppBrowser {
-  _Browser() : super.implementation(const PlatformInAppBrowserCreationParams());
-
-  String? url;
-
-  @override
-  Future<void> openWithSystemBrowser({required WebUri url}) async => this.url = url.toString();
-}
-
-class _WebView extends PlatformInAppWebViewWidget {
+class _WebView extends PlatformWebViewWidget {
   _WebView(super.params) : super.implementation();
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
-
-  @override
-  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) => throw UnimplementedError();
-
-  @override
-  void dispose() {}
 }
 
-class _Controller extends Fake implements InAppWebViewController {
-  final events = <String>[];
+class _Navigation extends PlatformNavigationDelegate {
+  _Navigation(super.params) : super.implementation();
+
+  late TitleChangeCallback title;
+  late ProgressCallback progress;
+  late PageEventCallback finished;
+  late UrlChangeCallback change;
+
+  @override
+  Future<void> setOnTitleChange(TitleChangeCallback callback) async => title = callback;
+
+  @override
+  Future<void> setOnProgress(ProgressCallback callback) async => progress = callback;
+
+  @override
+  Future<void> setOnPageFinished(PageEventCallback callback) async => finished = callback;
+
+  @override
+  Future<void> setOnUrlChange(UrlChangeCallback callback) async => change = callback;
+}
+
+class _Controller extends PlatformWebViewController {
+  _Controller(super.params, this.ready) : super.implementation();
+
+  final Future<void>? ready;
+  late _Navigation navigation;
+  late FutureOr<void> Function(WebViewProcessFailure) onFailure;
+  Uri? url;
+  int closes = 0;
   int reloads = 0;
   int backs = 0;
 
   @override
-  Future<void> callDevToolsProtocolMethod({required String methodName, Map<String, dynamic>? parameters}) async {
-    expect(methodName, 'Emulation.setEmulatedMedia');
-    final feature = parameters!['features'].single;
-    expect(feature['name'], 'prefers-color-scheme');
-    events.add(feature['value']);
-  }
+  Future<void> prepareSession() async => ready;
 
   @override
-  Future<void> loadUrl({required URLRequest urlRequest, Uri? iosAllowingReadAccessTo, WebUri? allowingReadAccessTo}) async {
-    events.add(urlRequest.url.toString());
-  }
+  Future<void> closeWebViewSession() async => closes++;
+
+  @override
+  Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async => expect(javaScriptMode, JavaScriptMode.unrestricted);
+
+  @override
+  Future<void> setOnProcessFailed(FutureOr<void> Function(WebViewProcessFailure)? callback) async => onFailure = callback!;
+
+  @override
+  Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async => navigation = handler as _Navigation;
+
+  @override
+  Future<void> loadRequest(LoadRequestParams params) async => url = params.uri;
 
   @override
   Future<bool> canGoBack() async => true;

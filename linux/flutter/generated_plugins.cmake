@@ -3,10 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  flutter_inappwebview_linux
-  screen_retriever_linux
   sqlite3_flutter_libs
-  window_manager
+  url_launcher_linux
+  webview_all_linux
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
