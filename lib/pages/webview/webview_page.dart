@@ -20,11 +20,13 @@ class WebViewPage extends StatefulWidget {
     if (_opening) return;
     try {
       _opening = true;
-      if (kIsWindows && await WindowsWebViewController.getWebViewVersion() == null) {
+      final missingRuntime = kIsWindows && await WindowsWebViewController.getWebViewVersion() == null;
+      if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
+      if (missingRuntime) {
         await launchUrl(Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2'), mode: LaunchMode.externalApplication);
         return;
       }
-      if (context.mounted) await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
+      await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
     } finally {
       _opening = false;
     }
@@ -42,10 +44,11 @@ class _WebViewPageState extends State<WebViewPage> {
   bool _canGoBack = false;
   bool _failed = false;
 
+  bool get _isActive => mounted && ModalRoute.isActiveOf(context) == true;
+
   Future<void> _open() async {
-    if (_failed) setState(() => _failed = false);
     final session = await _createSession();
-    if (!mounted) {
+    if (!_isActive) {
       await session?.close();
       return;
     }
@@ -55,9 +58,15 @@ class _WebViewPageState extends State<WebViewPage> {
     });
   }
 
+  void _retry() {
+    if (!_failed) return;
+    setState(() => _failed = false);
+    _open();
+  }
+
   Future<WebViewSession?> _createSession() async {
     final session = await WebViewSession.create(mode: WebViewSessionMode.shared);
-    if (session == null || !mounted) return session;
+    if (session == null || !_isActive) return session;
 
     try {
       final controller = session.controller;
@@ -71,7 +80,7 @@ class _WebViewPageState extends State<WebViewPage> {
           onProgress: _updateProgress,
         ),
       );
-      if (mounted) await controller.loadRequest(widget.url);
+      if (_isActive) await controller.loadRequest(widget.url);
       return session;
     } catch (_) {
       await session.close();
@@ -136,7 +145,7 @@ class _WebViewPageState extends State<WebViewPage> {
             if (_canGoBack) ...[
               IconButton(onPressed: controller?.goBack, tooltip: l10n.goBack, icon: const Icon(Icons.chevron_left)),
             ],
-            IconButton(onPressed: _failed ? _open : controller?.reload, tooltip: l10n.refresh, icon: const Icon(Icons.refresh)),
+            IconButton(onPressed: _failed ? _retry : controller?.reload, tooltip: l10n.refresh, icon: const Icon(Icons.refresh)),
           ],
         ),
         body: SafeArea(

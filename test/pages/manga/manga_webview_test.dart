@@ -29,19 +29,31 @@ void main() {
 
   testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
     _mockRuntime(tester, Future.value(null));
-    String? website;
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
-      website = call.arguments['url'];
-      return true;
-    });
+    final websites = _mockLauncher(tester);
     await _pumpManga(tester, 'https://books.example/series/1');
     await tester.tap(find.byTooltip('WebView'));
     await _pumpTransition(tester);
 
-    expect(website, 'https://developer.microsoft.com/microsoft-edge/webview2');
+    expect(websites, ['https://developer.microsoft.com/microsoft-edge/webview2']);
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(platform.controllers, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Leaving the manga during the runtime check cancels both website actions', (tester) async {
+    final websites = _mockLauncher(tester);
+    for (final result in ['1.0', null]) {
+      final version = Completer<String?>();
+      _mockRuntime(tester, version.future);
+      await _pumpManga(tester, 'https://books.example/series/1');
+      await tester.tap(find.byTooltip('WebView'));
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      version.complete(result);
+      await _pumpTransition(tester);
+      expect(platform.controllers, isEmpty);
+      expect(websites, isEmpty);
+    }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('Repeated taps during the runtime check open one website', (tester) async {
@@ -75,21 +87,24 @@ void main() {
         final controller = platform.controllers.last;
         if (systemBack) {
           await tester.binding.handlePopRoute();
+          await _pumpTransition(tester);
         } else {
           await tester.tap(find.byType(BackButton));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
         }
-        await _pumpTransition(tester);
-        expect(find.text('manga-title-1'), findsOneWidget);
         ready.complete();
         await tester.pump();
         expect(controller.closes, 1);
         expect(controller.url, isNull);
+        await _pumpTransition(tester);
+        expect(find.text('manga-title-1'), findsOneWidget);
       }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
-  testWidgets('Refresh recreates a failed session and then reloads the website', (tester) async {
+  testWidgets('Repeated refresh taps retry a failed session once and then reload the website', (tester) async {
     final first = Completer<void>();
     platform.ready = first.future;
     await _pumpManga(tester, 'https://books.example/series/1');
@@ -103,7 +118,9 @@ void main() {
     final second = Completer<void>();
     platform.ready = second.future;
     await tester.tap(find.byTooltip('Refresh'));
+    await tester.tap(find.byTooltip('Refresh'));
     await tester.pump();
+    expect(platform.controllers, hasLength(2));
     expect(find.text('Load failed'), findsNothing);
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh)).onPressed, isNull);
     second.complete();
@@ -226,6 +243,16 @@ void _mockRuntime(WidgetTester tester, Future<String?> version) {
   const name = 'com.abandoft.pigeon.webview_all_windows.WindowsWebViewHostApi.getWebViewVersion';
   const channel = BasicMessageChannel<Object?>(name, StandardMessageCodec());
   tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(channel, (_) async => [await version]);
+}
+
+List<String> _mockLauncher(WidgetTester tester) {
+  const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+  final websites = <String>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (call) async {
+    websites.add(call.arguments['url']);
+    return true;
+  });
+  return websites;
 }
 
 Future<void> _pumpManga(WidgetTester tester, String url) async {
