@@ -18,8 +18,8 @@ class WebViewPage extends StatefulWidget {
 
   static Future<void> open(BuildContext context, Uri url) async {
     if (_opening) return;
-    _opening = true;
     try {
+      _opening = true;
       if (kIsWindows && await WindowsWebViewController.getWebViewVersion() == null) {
         await launchUrl(Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2'), mode: LaunchMode.externalApplication);
         return;

@@ -34,13 +34,8 @@
 
 ### Windows 环境配置
 
-- 构建时插件会自动下载 [NuGet CLI](https://learn.microsoft.com/nuget/install-nuget-client-tools)，也可以提前将其所在目录加入 `PATH`
+- 构建时若找不到 [NuGet CLI](https://learn.microsoft.com/nuget/install-nuget-client-tools)，插件会尝试下载到构建目录。若下载失败，可手动下载 `nuget.exe` 并将所在目录加入 `PATH`
 - 使用内置网页需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2)，系统已安装时可跳过
-
-### 其他平台环境配置
-
-- Linux 构建需要 WebKitGTK 4.1 开发包
-- Apple 平台最低支持 iOS 14 和 macOS 11
 
 ### 生成代码
 

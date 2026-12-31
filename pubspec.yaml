@@ -93,8 +93,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: 6.0.0
-  # 网页平台接口
-  webview_platform_interface: 1.5.6
 
   # 代码生成入口：dart run melos run generate
   melos: 7.8.1
@@ -116,6 +114,8 @@ dev_dependencies:
   drift_dev: 2.21.2
   # Drift 代码生成
   build_web_compilers: 4.4.1
+  # 网页平台接口
+  webview_platform_interface: 1.5.6
 
 dependency_overrides:
   # flutter_cache_manager 需要 0.28.0，升级 custom_lint 后移除
