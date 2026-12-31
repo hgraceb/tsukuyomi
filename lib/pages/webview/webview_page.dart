@@ -67,12 +67,8 @@ class _WebViewPageState extends State<WebViewPage> {
         NavigationDelegate(
           onUrlChange: (change) => _updateHistory(controller, change.url),
           onPageFinished: (url) => _updateHistory(controller, url),
-          onTitleChange: (title) {
-            if (mounted) setState(() => _title = title.trim());
-          },
-          onProgress: (progress) {
-            if (mounted) setState(() => _progress = progress);
-          },
+          onTitleChange: _updateTitle,
+          onProgress: _updateProgress,
         ),
       );
       if (mounted) await controller.loadRequest(widget.url);
@@ -90,6 +86,14 @@ class _WebViewPageState extends State<WebViewPage> {
       if (url != null) _url = Uri.parse(url);
       _canGoBack = canGoBack;
     });
+  }
+
+  void _updateTitle(String title) {
+    if (mounted) setState(() => _title = title.trim());
+  }
+
+  void _updateProgress(int progress) {
+    if (mounted) setState(() => _progress = progress);
   }
 
   void _onProcessFailed(WebViewProcessFailure failure) {
