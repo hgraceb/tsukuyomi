@@ -32,13 +32,6 @@
 
 ## 本地构建
 
-### Windows 环境配置
-
-- 构建时若找不到 [NuGet CLI](https://learn.microsoft.com/nuget/install-nuget-client-tools)，插件会尝试下载到构建目录。若下载失败，可手动下载 `nuget.exe` 并将所在目录加入 `PATH`
-- 使用内置网页需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2)，系统已安装时可跳过
-
-### 生成代码
-
 - 生成本地化语言配置
 
 ```sh
