@@ -166,27 +166,32 @@ void main() {
     expect(platform.controllers.last.closes, 1);
   });
 
-  testWidgets('A failed initial request closes the created session and allows a retry', (tester) async {
-    final ready = Completer<void>();
-    platform.ready = ready.future;
-    await _pumpManga(tester, 'https://books.example/series/1');
-    await tester.tap(find.byTooltip('WebView'));
-    await _pumpTransition(tester);
-    final first = platform.controllers.single;
-    first.failLoad = true;
-    ready.complete();
-    await _pumpTransition(tester);
-    expect(first.closes, 1);
-    expect(find.text('Load failed'), findsOneWidget);
+  for (final failClose in [false, true]) {
+    testWidgets('A failed initial request allows a retry when session cleanup ${failClose ? 'fails' : 'succeeds'}', (tester) async {
+      final ready = Completer<void>();
+      platform.ready = ready.future;
+      await _pumpManga(tester, 'https://books.example/series/1');
+      await tester.tap(find.byTooltip('WebView'));
+      await _pumpTransition(tester);
+      final first = platform.controllers.single;
+      first.failLoad = true;
+      first.failClose = failClose;
+      ready.complete();
+      await _pumpTransition(tester);
+      expect(first.closes, 1);
+      expect(find.text('Load failed'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Refresh'));
-    await _pumpTransition(tester);
-    expect(find.byType(WebViewWidget), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await _pumpTransition(tester);
-    expect(first.closes, 1);
-    expect(platform.controllers.last.closes, 1);
-  });
+      await tester.tap(find.byTooltip('Refresh'));
+      await _pumpTransition(tester);
+      expect(find.byType(WebViewWidget), findsOneWidget);
+      platform.controllers.last.failClose = failClose;
+      await tester.tap(find.byType(BackButton));
+      await _pumpTransition(tester);
+      expect(find.text('manga-title-1'), findsOneWidget);
+      expect(first.closes, 1);
+      expect(platform.controllers.last.closes, 1);
+    });
+  }
 
   testWidgets(
     'Android returns to the manga after losing the renderer and can reopen the website',
@@ -254,6 +259,14 @@ void main() {
       expect(tester.getTopLeft(find.text('reader.example')), hostPosition);
     }
     expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    // Android 跨域跳转收到 HTTP 204 时仍会通知加载完成，当前网页没有切换
+    navigation.finished('https://cancelled.example/');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('reader.example'), findsOneWidget);
+    expect(find.text('cancelled.example'), findsNothing);
+
     expect(find.byTooltip('Go back'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
     expect(controller.backs, 1);
@@ -391,6 +404,7 @@ class _Controller extends PlatformWebViewController {
   late FutureOr<void> Function(WebViewProcessFailure) onFailure;
   Uri? url;
   bool failLoad = false;
+  bool failClose = false;
   bool hasHistory = false;
   int closes = 0;
   int reloads = 0;
@@ -400,7 +414,10 @@ class _Controller extends PlatformWebViewController {
   Future<void> prepareSession() async => ready;
 
   @override
-  Future<void> closeWebViewSession() async => closes++;
+  Future<void> closeWebViewSession() async {
+    closes++;
+    if (failClose) throw PlatformException(code: 'close');
+  }
 
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async => expect(javaScriptMode, JavaScriptMode.unrestricted);

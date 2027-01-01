@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:tsukuyomi/constants/constants.dart';
@@ -49,7 +50,7 @@ class _WebViewPageState extends State<WebViewPage> {
   Future<void> _open() async {
     final session = await _createSession();
     if (!_isActive) {
-      await session?.close();
+      await _tryCloseSession(session);
       return;
     }
     setState(() {
@@ -79,7 +80,7 @@ class _WebViewPageState extends State<WebViewPage> {
       await controller.setNavigationDelegate(
         NavigationDelegate(
           onUrlChange: (change) => _updateHistory(controller, change.url),
-          onPageFinished: (url) => _updateHistory(controller, url),
+          onPageFinished: (_) => _updateHistory(controller),
           onTitleChange: _updateTitle,
           onProgress: _updateProgress,
         ),
@@ -87,12 +88,20 @@ class _WebViewPageState extends State<WebViewPage> {
       if (_isActive) await controller.loadRequest(widget.url);
       return session;
     } catch (_) {
-      await session.close();
+      await _tryCloseSession(session);
       return null;
     }
   }
 
-  Future<void> _updateHistory(WebViewController controller, String? url) async {
+  Future<void> _tryCloseSession(WebViewSession? session) async {
+    try {
+      await session?.close();
+    } catch (error, stackTrace) {
+      log('Failed to close WebView session', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _updateHistory(WebViewController controller, [String? url]) async {
     final canGoBack = await controller.canGoBack();
     if (!mounted) return;
     setState(() {
@@ -124,7 +133,7 @@ class _WebViewPageState extends State<WebViewPage> {
 
   @override
   void dispose() {
-    unawaited(_session?.close());
+    unawaited(_tryCloseSession(_session));
     super.dispose();
   }
 
