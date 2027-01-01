@@ -64,6 +64,10 @@ class _WebViewPageState extends State<WebViewPage> {
     _open();
   }
 
+  Future<void> _goBackIfPossible(WebViewController controller) async {
+    if (await controller.canGoBack() && _isActive) await controller.goBack();
+  }
+
   Future<WebViewSession?> _createSession() async {
     final session = await WebViewSession.create(mode: WebViewSessionMode.shared);
     if (session == null || !_isActive) return session;
@@ -127,12 +131,13 @@ class _WebViewPageState extends State<WebViewPage> {
   @override
   Widget build(BuildContext context) {
     final controller = _session?.controller;
+    final goBack = controller == null ? null : () => _goBackIfPossible(controller);
     final l10n = TsukuyomiLocalizations.of(context)!;
     final url = _url.toString();
     final isUrl = _title == url || '${_url.scheme}://$_title' == url;
     return PopScope(
       canPop: !_canGoBack,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : controller?.goBack(),
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : goBack?.call(),
       child: TsukuyomiScaffold(
         appBar: TsukuyomiAppBar(
           leading: BackButton(onPressed: () => context.pop()),
@@ -142,9 +147,7 @@ class _WebViewPageState extends State<WebViewPage> {
             subtitle: Text(_url.host, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           actions: [
-            if (_canGoBack) ...[
-              IconButton(onPressed: controller?.goBack, tooltip: l10n.goBack, icon: const Icon(Icons.chevron_left)),
-            ],
+            IconButton(onPressed: goBack, tooltip: l10n.goBack, icon: const Icon(Icons.chevron_left)),
             IconButton(onPressed: _failed ? _retry : controller?.reload, tooltip: l10n.refresh, icon: const Icon(Icons.refresh)),
           ],
         ),

@@ -74,6 +74,39 @@ void main() {
     expect(find.text('manga-title-1'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets('The website keeps the back button visible and checks history on each tap', (tester) async {
+    _mockRuntime(tester, Future.value('1.0'));
+    final ready = Completer<void>();
+    platform.ready = ready.future;
+    await _pumpManga(tester, 'https://books.example/series/1');
+    await tester.tap(find.byTooltip('WebView'));
+    await _pumpTransition(tester);
+    final back = find.widgetWithIcon(IconButton, Icons.chevron_left);
+    expect(tester.widget<IconButton>(back).onPressed, isNull);
+
+    ready.complete();
+    await _pumpTransition(tester);
+    final controller = platform.controllers.single;
+    await tester.tap(back);
+    await tester.pump();
+    expect(controller.backs, 0);
+
+    // 同一网址也能新增历史，页面没有收到网址或加载状态变化通知
+    controller.hasHistory = true;
+    await tester.tap(back);
+    await tester.pump();
+    expect(controller.backs, 1);
+
+    controller.hasHistory = false;
+    await tester.tap(back);
+    await tester.pump();
+    expect(controller.backs, 1);
+    expect(find.byType(WebViewWidget), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await _pumpTransition(tester);
+    expect(controller.closes, 1);
+  }, variant: TargetPlatformVariant.all());
+
   testWidgets(
     'Back during creation leaves immediately and releases the late session without loading',
     (tester) async {
@@ -164,6 +197,7 @@ void main() {
       await _pumpTransition(tester);
       final controller = platform.controllers.single;
       expect(controller.url.toString(), url);
+      controller.hasHistory = true;
       controller.navigation.finished('$url/next');
       await tester.pump();
       controller.onFailure(
@@ -200,11 +234,12 @@ void main() {
     final titlePosition = tester.getTopLeft(find.text('WebView'));
     final hostPosition = tester.getTopLeft(find.text('books.example'));
     expect(hostPosition.dy, greaterThan(titlePosition.dy));
-    expect(find.byIcon(Icons.chevron_left), findsNothing);
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
 
     final navigation = controller.navigation;
     navigation.progress(50);
     navigation.title('Book');
+    controller.hasHistory = true;
     navigation.change(const UrlChange(url: 'https://reader.example/1'));
     await tester.pump();
     await tester.pump();
@@ -356,6 +391,7 @@ class _Controller extends PlatformWebViewController {
   late FutureOr<void> Function(WebViewProcessFailure) onFailure;
   Uri? url;
   bool failLoad = false;
+  bool hasHistory = false;
   int closes = 0;
   int reloads = 0;
   int backs = 0;
@@ -382,7 +418,7 @@ class _Controller extends PlatformWebViewController {
   }
 
   @override
-  Future<bool> canGoBack() async => true;
+  Future<bool> canGoBack() async => hasHistory;
 
   @override
   Future<void> goBack() async => backs++;
