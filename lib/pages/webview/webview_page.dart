@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:tsukuyomi/constants/constants.dart';
 import 'package:tsukuyomi/core/core.dart';
@@ -27,7 +28,7 @@ class WebViewPage extends StatefulWidget {
         await launchUrl(Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2'), mode: LaunchMode.externalApplication);
         return;
       }
-      await context.pushNamed(TsukuyomiRouter.webView.name, params: {'url': url.toString()});
+      await Navigator.of(context).push(CupertinoPageRoute<void>(builder: (context) => WebViewPage(url: url)));
     } finally {
       _opening = false;
     }
@@ -122,7 +123,7 @@ class _WebViewPageState extends State<WebViewPage> {
     if (failure.recovery != WebViewProcessRecovery.recreate || !mounted || ModalRoute.isCurrentOf(context) != true) return;
     final l10n = TsukuyomiLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.loadFailed)));
-    context.pop();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -149,7 +150,7 @@ class _WebViewPageState extends State<WebViewPage> {
       onPopInvokedWithResult: (didPop, _) => didPop ? null : goBack?.call(),
       child: TsukuyomiScaffold(
         appBar: TsukuyomiAppBar(
-          leading: BackButton(onPressed: () => context.pop()),
+          leading: BackButton(onPressed: () => Navigator.of(context).pop()),
           title: ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(_title.isEmpty || isUrl ? l10n.webView : _title, maxLines: 1, overflow: TextOverflow.ellipsis),

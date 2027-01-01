@@ -18,7 +18,6 @@ class TsukuyomiRouter {
   static final search = TsukuyomiRouter._('search', 'search', (params) => const SearchPage());
   static final manga = TsukuyomiRouter._('manga', 'manga/:mangaId', (params) => MangaPage(mangaId: params['mangaId']!));
   static final chapter = TsukuyomiRouter._('chapter', 'chapter/:chapterId', (params) => ChapterPage(chapterId: params['chapterId']!));
-  static final webView = TsukuyomiRouter._('webView', 'webview/:url', (params) => WebViewPage(url: Uri.parse(params['url']!)));
   static final appearance = TsukuyomiRouter._('appearance', 'appearance', (params) => const AppearancePage());
 
   static final debug = TsukuyomiRouter._('debug', 'debug', (params) => const DebugPage());
@@ -39,7 +38,6 @@ class TsukuyomiRouterConfig extends GoRouter {
       buildRoute(TsukuyomiRouter.manga, routes: [
         buildRoute(TsukuyomiRouter.chapter),
       ]),
-      buildRoute(TsukuyomiRouter.webView),
       buildRoute(TsukuyomiRouter.appearance),
       buildRoute(TsukuyomiRouter.themePreview),
       buildRoute(TsukuyomiRouter.debug, routes: [

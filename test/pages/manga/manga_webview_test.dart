@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +26,38 @@ void main() {
     await _pumpManga(tester, '123,456');
     expect(find.text('manga-title-1'), findsOneWidget);
     expect(find.byIcon(Icons.open_in_new), findsNothing);
+  });
+
+  testWidgets('Platform routes cannot supply the website URL', (tester) async {
+    const url = 'https://books.example/series/1';
+    tester.platformDispatcher.defaultRouteNameTestValue = '/webview?url=${Uri.encodeQueryComponent(url)}';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    await _pumpManga(tester, url);
+    expect(platform.controllers, isEmpty);
+
+    for (final path in ['/webview/about:blank', '/webview/${Uri.encodeComponent(url)}']) {
+      await tester.binding.handlePushRoute(path);
+      await _pumpTransition(tester);
+      expect(platform.controllers, isEmpty, reason: path);
+    }
+  });
+
+  testWidgets('Removing the manga closes its website and allows reopening it', (tester) async {
+    await _pumpManga(tester, 'https://books.example/series/1');
+    await tester.tap(find.byTooltip('WebView'));
+    await _pumpTransition(tester);
+    await tester.binding.handlePushRoute('/');
+    await _pumpTransition(tester);
+    expect(platform.controllers.single.closes, 1);
+
+    await tester.binding.handlePushRoute('/manga/1');
+    await _pumpTransition(tester);
+    await tester.tap(find.byTooltip('WebView'));
+    await _pumpTransition(tester);
+    expect(platform.controllers, hasLength(2));
+    expect(find.byType(WebViewWidget), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await _pumpTransition(tester);
   });
 
   testWidgets('Missing WebView2 opens the runtime website without leaving the manga', (tester) async {
@@ -232,7 +265,8 @@ void main() {
 
     final webView = find.byType(WebViewWidget);
     final route = ModalRoute.of(tester.element(webView)) as PageRoute<dynamic>;
-    expect(route.settings.name, TsukuyomiRouter.webView.name);
+    expect(route, isA<CupertinoPageRoute<void>>());
+    expect(GoRouter.of(tester.element(webView)).location, '/manga/1');
     expect(route.fullscreenDialog, isFalse);
     final controller = platform.controllers.single;
     expect(controller.url.toString(), url);
