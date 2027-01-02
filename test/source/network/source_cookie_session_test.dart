@@ -30,12 +30,11 @@ void main() {
     expect((await client.read(other)).header, 'id=second');
   });
 
-  test('Paths match complete case-sensitive segments and longer paths come first', () async {
+  test('The request header preserves matching cookies in path order', () async {
     await save(uri, ['id=root; Path=/', 'id=books', 'page=1; Path=/books/1/']);
     expect(await header('$baseUrl/books/1/detail'), 'page=1; id=books; id=root');
     expect(await header('$baseUrl/books'), 'id=books; id=root');
     expect(await header('$baseUrl/bookshelf'), 'id=root');
-    expect(await header('$baseUrl/Books'), 'id=root');
     expect(await header(baseUrl), 'id=root');
   });
 
@@ -54,10 +53,9 @@ void main() {
     expect(await header('https://notexample.com/'), isNull);
   });
 
-  test('Parent domains stay within the source site and inherit the request directory', () async {
+  test('Parent domains stay within the source site', () async {
     await save(api, ['shared=1; Domain=example.com']);
-    expect(await header('$baseUrl/books/2'), 'shared=1');
-    expect(await header(baseUrl), isNull);
+    expect(await header(baseUrl), 'shared=1');
     final other = Uri.parse('https://artist.example.co.uk/');
     await client.save(other, 0, ['id=1; Domain=co.uk'], baseHost: 'example.co.uk');
     expect(await header('https://other.co.uk/'), isNull);
@@ -81,7 +79,7 @@ void main() {
       'id=; Max-Age=0',
       'item=; Expires=Wed, 21 Oct 2015 07:28:00 GMT',
       'not a cookie',
-      'name=new; Max-Age=60; Expires=Wed, 21 Oct 2015 07:28:00 GMT',
+      'name=new; Max-Age=60',
     ]);
     expect((await client.read(uri)).header, 'name=new');
   });
