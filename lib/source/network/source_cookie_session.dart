@@ -2,17 +2,20 @@ import 'dart:isolate';
 
 import 'package:tsukuyomi/source/network/source_cookie_store.dart';
 
-/// 在宿主 isolate 中管理单个图源的 Cookie
+/// 在宿主 isolate 中管理图源共享的 Cookie
 class SourceCookieSession {
-  SourceCookieSession(String baseUrl) : _store = SourceCookieStore(baseUrl) {
+  SourceCookieSession() {
     _port.listen(_handle);
   }
 
   final _port = ReceivePort();
-  final SourceCookieStore _store;
+  final _store = SourceCookieStore();
 
-  /// 图源调用时只传递通信端口
-  late final client = SourceCookieClient._(_port.sendPort);
+  /// 记录站点范围，图源调用时只传递通信端口
+  SourceCookieClient clientFor(String baseUrl) {
+    _store.addSite(Uri.parse(baseUrl));
+    return SourceCookieClient._(_port.sendPort);
+  }
 
   void clear(Uri uri) => _store.clear(uri);
 

@@ -8,20 +8,21 @@ void main() {
   late SourceCookieStore store;
 
   setUp(() {
-    store = SourceCookieStore(baseUrl);
+    store = SourceCookieStore()..addSite(Uri.parse(baseUrl));
   });
 
   void save(Uri target, List<String> headers) => store.save(target, store.read(target).generation, headers);
 
   String? header(String url) => store.read(Uri.parse(url)).header;
 
-  test('Sources using the same host keep separate cookies', () {
-    final other = SourceCookieStore(baseUrl);
+  test('Different sites can use the same cookie name independently', () {
+    final other = Uri.parse('https://other.test/books/1');
+    store.addSite(other);
     save(uri, ['id=first']);
-    expect(other.read(uri).header, isNull);
-    other.save(uri, other.read(uri).generation, ['id=second']);
+    expect(store.read(other).header, isNull);
+    save(other, ['id=second']);
     expect(store.read(uri).header, 'id=first');
-    expect(other.read(uri).header, 'id=second');
+    expect(store.read(other).header, 'id=second');
   });
 
   test('Paths match complete case-sensitive segments and longer paths come first', () {
@@ -61,6 +62,7 @@ void main() {
 
   test('Clearing a site rejects late responses without affecting other sites', () {
     final other = Uri.parse('https://other.test/');
+    store.addSite(api);
     final first = store.read(uri);
     final second = store.read(api);
     store.save(uri, first.generation, ['a=1']);
@@ -72,6 +74,7 @@ void main() {
     expect(store.read(uri).header, isNull);
     save(uri, ['a=next']);
     store.save(uri, first.generation, ['a=late']);
+    store.save(api, second.generation, ['b=late; Domain=example.com']);
     expect(store.read(uri).header, 'a=next');
     expect(store.read(other).header, 'c=3');
   });

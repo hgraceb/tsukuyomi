@@ -4,42 +4,24 @@ extension on String {
   bool matchesDomain(String domain) => this == domain || endsWith('.$domain');
 }
 
-/// 单个图源在应用运行期间的 Cookie 存储
+/// 应用运行期间的图源 Cookie 存储
 class SourceCookieStore {
-  SourceCookieStore(String baseUrl) : _host = Uri.parse(baseUrl).host;
+  final _hosts = <String>{};
+  final _generations = <String, int>{};
+  final _values = <({String domain, String path, String name}), Cookie>{};
 
-  final String _host;
-  final _sites = <String, _SiteCookies>{};
+  /// 图源主机限定响应可以设置 Cookie 的父域范围
+  void addSite(Uri uri) => _hosts.add(uri.host);
 
   /// 获取请求可用的 Cookie 和当前站点的清除次数
   ({String? header, int generation}) read(Uri uri) {
-    final cookies = _sites[_site(uri)];
-    return (header: cookies?.header(uri), generation: cookies?.generation ?? 0);
+    return (header: _header(uri), generation: _generations[uri.host] ??= 0);
   }
 
   /// 保存响应中的 Cookie，忽略清除前发出的请求
   void save(Uri uri, int generation, List<String> headers) {
+    if ((_generations[uri.host] ?? 0) != generation) return;
     final site = _site(uri);
-    final cookies = _sites[site] ??= _SiteCookies();
-    if (cookies.generation == generation) cookies.save(site, uri, headers);
-  }
-
-  /// 清除当前站点的 Cookie
-  void clear(Uri uri) {
-    final cookies = _sites[_site(uri)] ??= _SiteCookies();
-    cookies.generation++;
-    cookies.values.clear();
-  }
-
-  /// 图源主机和子域归为同一站点，其他主机独立存储
-  String _site(Uri uri) => uri.host.matchesDomain(_host) ? _host : uri.host;
-}
-
-class _SiteCookies {
-  int generation = 0;
-  final values = <({String domain, String path, String name}), Cookie>{};
-
-  void save(String site, Uri uri, List<String> headers) {
     final now = DateTime.now();
     for (final header in headers) {
       final Cookie cookie;
@@ -60,17 +42,32 @@ class _SiteCookies {
         cookie.expires = now.add(Duration(seconds: seconds));
       }
       if (cookie.expires?.isAfter(now) == false) {
-        values.remove(key);
+        _values.remove(key);
       } else {
-        values[key] = cookie;
+        _values[key] = cookie;
       }
     }
   }
 
-  String? header(Uri uri) {
+  /// 清除当前站点及其子域的 Cookie
+  void clear(Uri uri) {
+    final site = _site(uri);
+    _generations.updateAll((host, generation) => host.matchesDomain(site) ? generation + 1 : generation);
+    _values.removeWhere((key, _) => key.domain.matchesDomain(site));
+  }
+
+  String _site(Uri uri) {
+    var site = uri.host;
+    for (final host in _hosts) {
+      if (site.matchesDomain(host)) site = host;
+    }
+    return site;
+  }
+
+  String? _header(Uri uri) {
     final now = DateTime.now();
-    values.removeWhere((_, cookie) => cookie.expires?.isAfter(now) == false);
-    final matches = values.entries.where((entry) {
+    _values.removeWhere((_, cookie) => cookie.expires?.isAfter(now) == false);
+    final matches = _values.entries.where((entry) {
       final cookie = entry.value;
       if (cookie.secure && uri.scheme != 'https') return false;
       final domain = entry.key.domain;
