@@ -28,8 +28,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('Cookies survive new isolates and source instances but stay separate by source', () async {
-    final server = await serve(body: [1], contentType: 'image/png', cookies: {'/start': 'id=local; Path=/; HttpOnly'});
+  test('Sources share cookies for the same site across isolates and reloads', () async {
+    final server = await serve(
+      body: [1],
+      contentType: 'image/png',
+      cookies: {'/start': 'id=local; Path=/; HttpOnly', '/renew': 'id=renewed; Path=/'},
+    );
     final preferences = await SharedPreferences.getInstance();
     final container = ProviderContainer(
       overrides: [
@@ -44,8 +48,7 @@ void main() {
       final source = await container.read(provider.future) as IsolateDioHttpSource;
       await container.pump();
       expect(container.exists(provider), isFalse);
-      final session = sourceCookieSessionProvider(id, server.baseUrl);
-      expect(container.readProviderElement(session).hasListeners, isFalse);
+      expect(container.readProviderElement(sourceCookieSessionProvider).hasListeners, isFalse);
       return source;
     }
 
@@ -55,13 +58,14 @@ void main() {
     const page = HttpSourceImage(url: '/next');
     await source.getImageBytes(page);
     final other = await load(2);
-    await other.getImageBytes(page);
+    await other.getImageBytes(HttpSourceImage(url: '${server.baseUrl}/renew'));
     final reloaded = await load(1);
     expect(reloaded, isNot(same(source)));
     await reloaded.getImageBytes(page);
-    container.read(sourceCookieSessionProvider(1, server.baseUrl)).clear(Uri.parse(server.baseUrl));
+    await container.read(sourceCookieSessionProvider).clear(Uri.parse(server.baseUrl));
     await source.getImageBytes(page);
-    expect(server.cookies, [null, 'id=local', null, 'id=local', null]);
+    await other.getImageBytes(HttpSourceImage(url: '${server.baseUrl}/next'));
+    expect(server.cookies, [null, 'id=local', 'id=local', 'id=renewed', null, null]);
     expect(preferences.getKeys().map(preferences.getString), everyElement('{}'));
   });
 
@@ -472,7 +476,7 @@ class _Sources extends Fake implements SourceRepository {
 
   @override
   Future<DatabaseSource> querySourceOrNull(int sourceId) async {
-    final script = requestScript(baseUrl, "    throw 'unused';");
+    final script = requestScript(sourceId == 1 ? baseUrl : 'https://other.test', "    throw 'unused';");
     return DatabaseSource(id: sourceId, name: 'Example', source: base64.encode(utf8.encode(script)));
   }
 }
@@ -515,7 +519,7 @@ Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {
   final errors = resolved.errors.where((error) => error.errorCode.errorSeverity.name == 'ERROR');
   expect(errors.map((error) => error.message), isEmpty);
   final instance = await eval(source, libraries: evalLibraries) as ObjInstance;
-  final session = SourceCookieSession(baseUrl);
+  final session = SourceCookieSession();
   addTearDown(session.dispose);
   return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance(), cookies: session.client);
 }
