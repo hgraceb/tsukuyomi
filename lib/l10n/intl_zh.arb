@@ -4,6 +4,7 @@
   "libraryTitle": "书架",
   "addToLibrary": "加入书架",
   "removeFromLibrary": "移出书架",
+  "webView": "WebView",
   "updateTitle": "更新",
   "updateProgress": "{downloaded} / {public} · {total}",
   "updatePending": "等待检查",
@@ -31,6 +32,8 @@
   "navigationNext": "下页",
   "imagesLoadError": "图片加载失败",
   "loadFailed": "加载失败",
+  "goBack": "后退",
+  "refresh": "刷新",
   "retry": "重试",
   "retryAll": "全部重试"
 }

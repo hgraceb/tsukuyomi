@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:tsukuyomi/core/core.dart';
+import 'package:tsukuyomi/extension/extension.dart';
 import 'package:tsukuyomi/l10n/l10n.dart';
+import 'package:tsukuyomi/pages/webview/webview_page.dart';
 import 'package:tsukuyomi/widgets/widgets.dart';
 
 import 'manga_controller.dart';
@@ -156,6 +158,13 @@ class _MangaPageSliverAppBar extends StatelessWidget {
         TsukuyomiSliverAppBar(
           title: Text(manga.title),
           actions: [
+            if (manga.url.httpUri case final url?) ...[
+              IconButton(
+                onPressed: () => WebViewPage.open(context, url),
+                tooltip: l10n.webView,
+                icon: const Icon(Icons.open_in_new),
+              ),
+            ],
             IconButton(
               onPressed: () => controller.toggleFavorite(manga),
               tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,

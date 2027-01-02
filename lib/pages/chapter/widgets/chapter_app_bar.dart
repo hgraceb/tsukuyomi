@@ -95,14 +95,13 @@ class _SlideAppBar extends StatelessWidget {
         title: title,
         elevation: loading ? 0.0 : elevation,
         backgroundColor: loading ? Colors.transparent : color,
+      ).animate(
+        // 页面加载状态发生变化时动态切换顶部应用栏
+        key: ValueKey(loading),
+        target: visible ? 1.0 : 0.0,
       )
-          .animate(
-            // 页面加载状态发生变化时动态切换顶部应用栏
-            key: ValueKey(loading),
-            target: visible ? 1.0 : 0.0,
-          )
-          .fade(begin: 0.0, end: 1.0, curve: curve)
-          .slideY(begin: -1.0, end: 0.0),
+      .fade(begin: 0.0, end: 1.0, curve: curve)
+      .slideY(begin: -1.0, end: 0.0),
     );
   }
 }

@@ -4,6 +4,7 @@
   "libraryTitle": "Library",
   "addToLibrary": "Add to library",
   "removeFromLibrary": "Remove from library",
+  "webView": "WebView",
   "updateTitle": "Updates",
   "updateProgress": "{downloaded} / {public} · {total}",
   "@updateProgress": {"placeholders": {"downloaded": {"type": "String"}, "public": {"type": "String"}, "total": {"type": "String"}}},
@@ -32,6 +33,8 @@
   "navigationNext": "Next",
   "imagesLoadError": "Images load error",
   "loadFailed": "Load failed",
+  "goBack": "Go back",
+  "refresh": "Refresh",
   "retry": "Retry",
   "retryAll": "Retry all"
 }

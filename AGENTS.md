@@ -18,6 +18,16 @@
 检查图片请求和解码器的配置，确认封面沿用默认解码方式，条漫使用自定义解码器分条处理
 ```
 
+- 评估第三方库或框架的用法时，先核对项目所用版本的官方示例，在首次建议中说明适用的做法及取舍，如：
+
+```markdown
+// Bad
+发现插件没有历史变化回调，只建议轮询或等待插件更新
+
+// Good
+说明官方示例让后退按钮常驻，点击时才查询能否后退，代价是没有上一页时点击无反应
+```
+
 - 制作参考应用的交互预览时，核对触发时机、过渡效果和取消行为，在预览中注明简化或自行设定的部分，如：
 
 ```markdown
@@ -297,6 +307,64 @@ color: manga.favorite ? colors.secondary : null,
 tooltip: manga.favorite ? l10n.removeFromLibrary : l10n.addToLibrary,
 ```
 
+- 按钮和提示文案优先复用简短的通用名称，操作对象明确时省略页面或功能名称，如：
+
+```dart
+// Bad
+tooltip: l10n.refreshWebPage, // 刷新网页
+
+// Good
+tooltip: l10n.refresh, // 刷新
+```
+
+### 方法顺序
+
+- 静态方法单独成组，实例方法优先按私有方法、公有方法、重写方法分组排列，组件的生命周期方法集中放在 `build` 前，如：
+
+```dart
+// Bad
+void clear() => _controller.clear();
+
+@override
+void dispose() => super.dispose();
+
+void _search(String text) => widget.onSearch(text.trim());
+
+@override
+Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
+
+// Good
+void _search(String text) => widget.onSearch(text.trim());
+
+void clear() => _controller.clear();
+
+@override
+void dispose() => super.dispose();
+
+@override
+Widget build(BuildContext context) => TextField(controller: _controller, onSubmitted: _search);
+```
+
+- Riverpod 控制器优先将初始化状态的 `build` 放在自定义方法之前，如：
+
+```dart
+// Bad
+String _normalize(String text) => text.trim();
+
+void search(String text) => state = _normalize(text);
+
+@override
+String build() => '';
+
+// Good
+@override
+String build() => '';
+
+String _normalize(String text) => text.trim();
+
+void search(String text) => state = _normalize(text);
+```
+
 ### 组件目录
 
 - 与应用强关联的公共组件和配套文件放在 `lib/core/widgets/`，通用组件按功能放在 `lib/widgets/` 的对应子目录，如：
@@ -510,6 +578,27 @@ const EdgeInsets.all(20.0);
 ```
 
 ### 代码换行
+
+- 方法和回调能写成单行表达式时优先用 `=>`，回调需要多行块体时，外层方法也用块体，如：
+
+```dart
+// Bad
+void _hide() {
+  setState(() => _visible = false);
+}
+
+// 赋值表达式会让 setState 的回调返回 Future
+void _retry() => setState(() => _future = load());
+
+// Good
+void _hide() => setState(() => _visible = false);
+
+void _retry() {
+  setState(() {
+    _future = load();
+  });
+}
+```
 
 - 单行代码的 `// ignore:` 注释统一放在对应代码行末尾，不单独换行，避免打断连续的 `import` 等语句，如：
 
