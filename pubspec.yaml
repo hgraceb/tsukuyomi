@@ -72,6 +72,8 @@ dependencies:
   collection: 1.19.1
   # 网络请求
   dio: 5.11.1
+  # Cookie 管理
+  cookie_jar: 4.1.0
   # 内置网页
   webview_all: 1.5.6
   # Windows 网页运行时

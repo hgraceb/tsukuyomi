@@ -42,6 +42,7 @@ class SourceCookieInterceptor extends Interceptor {
     if (headers == null || request == null) return;
 
     final uri = response.redirects.fold(options.uri, (uri, redirect) => uri.resolveUri(redirect.location));
-    if (uri.host == options.uri.host) await _cookies.save(uri, request.generation, headers);
+    if (uri.host != options.uri.host) return;
+    await _cookies.save(uri, request.generation, headers, baseHost: Uri.parse(options.baseUrl).host);
   }
 }

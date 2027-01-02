@@ -62,7 +62,7 @@ void main() {
     final reloaded = await load(1);
     expect(reloaded, isNot(same(source)));
     await reloaded.getImageBytes(page);
-    container.read(sourceCookieSessionProvider).clear(Uri.parse(server.baseUrl));
+    await container.read(sourceCookieSessionProvider).clear(Uri.parse(server.baseUrl));
     await source.getImageBytes(page);
     await other.getImageBytes(HttpSourceImage(url: '${server.baseUrl}/next'));
     expect(server.cookies, [null, 'id=local', 'id=local', 'id=renewed', null, null]);
@@ -521,7 +521,7 @@ Future<IsolateDioHttpSource> loadRequestSource(String baseUrl, String request, {
   final instance = await eval(source, libraries: evalLibraries) as ObjInstance;
   final session = SourceCookieSession();
   addTearDown(session.dispose);
-  return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance(), cookies: session.clientFor(baseUrl));
+  return IsolateDioHttpSource(delegate: instance, preferences: await SharedPreferences.getInstance(), cookies: session.client);
 }
 
 Future<RequestServer> serve({
